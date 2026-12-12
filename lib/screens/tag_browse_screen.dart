@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../state/library_state.dart';
 
 import 'package:flutter/material.dart';
@@ -167,7 +169,12 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
                   'circles': q.circles,
                 };
                 final items = await _filters(lib);
-                items.removeWhere((e) => e['name'] == value['name']);
+                items.removeWhere(
+                  (e) =>
+                      listEquals((e['tags'] as List), _selected) &&
+                      listEquals((e['vas'] as List), q.vas) &&
+                      listEquals((e['circles'] as List), q.circles),
+                );
                 await lib.writeDocument('savedFilters', {
                   'schemaVersion': 1,
                   'items': [value, ...items],
