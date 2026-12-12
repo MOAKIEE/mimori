@@ -55,6 +55,8 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
   List<TrackNode> _tracks = const [];
   List<String>? _remembered;
   AudioTrack? _resume;
+  bool _localOnly = false;
+  int? _knownTotal;
   SmartPlaybackPlan _plan(SettingsState s) => SmartPlaybackSelector.select(
     _flatTracks,
     remembered: _remembered,
@@ -476,18 +478,22 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
         // Standalone detail widget tests may omit app-level ListeningNotes.
       }
       setState(() {
+        _localOnly = false;
+        _resume = null;
         _tracks = nodes;
         _flatTracks = nodes.expand((n) => n.flatten()).toList();
         _loadingTracks = false;
       });
     } catch (e) {
       if (!mounted || _work.id != workId) return;
-      final rows = await context.read<LibraryState>().downloadsFor(workId);
+      final library = context.read<LibraryState>();
+      final rows = await library.downloadsFor(workId);
+      final total = await library.readDocument('trackCount:$workId');
       final local = <TrackNode>[];
       rows.sort((a, b) => a.trackIndex.compareTo(b.trackIndex));
       for (final r in rows) {
         if (!await File(r.filePath).exists()) continue;
-        var node = TrackNode(
+        final node = TrackNode(
           type: 'audio',
           hash: r.hash,
           title: r.title,
@@ -495,17 +501,32 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
           size: r.size,
         );
         if (r.folderLabel.isNotEmpty) {
-          node = TrackNode(
-            type: 'folder',
-            title: r.folderLabel,
-            children: [node],
-          );
+          List<TrackNode> children = local;
+          for (final segment in r.folderLabel.split(' / ')) {
+            final existing = children
+                .where((n) => n.isFolder && n.title == segment)
+                .firstOrNull;
+            final folder =
+                existing ??
+                TrackNode(
+                  type: 'folder',
+                  title: segment,
+                  children: <TrackNode>[],
+                );
+            if (existing == null) children.add(folder);
+            children = folder.children;
+          }
+          children.add(node);
+          continue;
         }
         local.add(node);
       }
       if (!mounted || _work.id != workId) return;
       if (local.isNotEmpty) {
         setState(() {
+          _resume = null;
+          _knownTotal = total is int ? total : null;
+          _localOnly = true;
           _tracks = local;
           _flatTracks = local.expand((n) => n.flatten()).toList();
           _loadingTracks = false;
@@ -680,7 +701,9 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
           .toSet(),
     );
     if (selected == null || !mounted || id != _work.id) return;
-    await lib.writeDocument('trackCount:$id', _flatTracks.length);
+    if (!_localOnly) {
+      await lib.writeDocument('trackCount:$id', _flatTracks.length);
+    }
     if (!mounted || id != _work.id) return;
     final result = await downloads.enqueueWork(
       _work,
@@ -744,6 +767,7 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
         .map((r) => r.hash)
         .toSet();
     final completed = _flatTracks.where((t) => done.contains(t.hash)).length;
+    final total = _localOnly ? _knownTotal : _flatTracks.length;
     final tasks = downloads.tasksOf(_work.id);
     final activeTasks = tasks.where((t) => t.isActive).length;
 
@@ -812,7 +836,9 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
                   : _flatTracks.length,
               downloadLabel: completed == 0
                   ? l('action.download')
-                  : '${l(completed == _flatTracks.length ? 'complete' : 'partial')} $completed/${_flatTracks.length}',
+                  : total == null
+                  ? l('download.taskCount', {'n': completed})
+                  : '${l(completed == total ? 'complete' : 'partial')} $completed/$total',
               activeDownloads: activeTasks,
               trackLoading: _loadingTracks,
               hasToken: context.watch<AuthState>().hasToken,
