@@ -1,3 +1,5 @@
+import '../state/library_state.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +15,16 @@ import 'tag_picker_screen.dart';
 
 /// 按标签浏览：顶部标签条 + 结果列表。
 class TagBrowseScreen extends StatefulWidget {
-  const TagBrowseScreen({super.key, this.initialTag});
+  const TagBrowseScreen({
+    super.key,
+    this.initialTag,
+    this.kind,
+    this.remoteId,
+    this.name,
+    this.query,
+  });
+  final String? kind, remoteId, name;
+  final WorkQuery? query;
 
   final Tag? initialTag;
 
@@ -31,7 +42,16 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialTag == null ? [] : [widget.initialTag!.id];
-    _controller = BrowseController(initial: WorkQuery(tags: _selected));
+    if (widget.query != null) _selected = widget.query!.tags;
+    _controller = BrowseController(
+      initial:
+          widget.query ??
+          WorkQuery(
+            tags: _selected,
+            vas: [if (widget.kind == 'va') widget.remoteId!],
+            circles: [if (widget.kind == 'circle') int.parse(widget.remoteId!)],
+          ),
+    );
   }
 
   @override
@@ -91,14 +111,74 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
         if (seen.add(t.id)) t,
     ];
 
+    final lib = context.read<LibraryState?>();
+    final kind = widget.kind ?? 'tag';
+    final id =
+        widget.remoteId ??
+        (_selected.length == 1 ? _selected.first.toString() : null);
+    final name =
+        widget.name ??
+        (id == null
+            ? null
+            : byId[int.tryParse(id)]?.label(lang) ??
+                  widget.initialTag?.name ??
+                  id);
     return PlayerScaffold(
       appBar: AppBar(
         title: Text(
-          _selected.isEmpty
-              ? l('tag.browse')
-              : l('tag.selectedCount', {'n': _selected.length}),
+          widget.name ??
+              (_selected.isEmpty
+                  ? l('tag.browse')
+                  : l('tag.selectedCount', {'n': _selected.length})),
         ),
         actions: [
+          if (lib != null && id != null && name != null)
+            FutureBuilder(
+              future: lib.facets(),
+              builder: (context, snapshot) {
+                final saved =
+                    snapshot.data?.any(
+                      (r) => r['kind'] == kind && r['remote_id'] == id,
+                    ) ??
+                    false;
+                return IconButton(
+                  icon: Icon(saved ? Icons.star : Icons.star_border),
+                  onPressed: () async {
+                    await lib.follow(kind, id, name, !saved);
+                    if (mounted) setState(() {});
+                  },
+                );
+              },
+            ),
+          if (lib != null && _selected.isNotEmpty)
+            IconButton(
+              tooltip: l('filtersSaved'),
+              icon: const Icon(Icons.bookmark_add_outlined),
+              onPressed: () async {
+                final q = _controller.query;
+                final names = [
+                  if (widget.name != null) widget.name!,
+                  for (final i in _selected) byId[i]?.label(lang) ?? '$i',
+                ];
+                final value = {
+                  'name': names.join(' + '),
+                  'tags': _selected,
+                  'vas': q.vas,
+                  'circles': q.circles,
+                };
+                final items = await _filters(lib);
+                items.removeWhere((e) => e['name'] == value['name']);
+                await lib.writeDocument('savedFilters', {
+                  'schemaVersion': 1,
+                  'items': [value, ...items],
+                });
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(l('filtersSaved'))));
+                }
+              },
+            ),
+
           IconButton(
             tooltip: _listMode ? l('browse.gridView') : l('browse.listView'),
             onPressed: () => setState(() => _listMode = !_listMode),
@@ -176,18 +256,18 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
                                   l('tag.pickHint'),
                                   style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                       ),
                                 ),
                               ),
                               Icon(
                                 Icons.chevron_right_rounded,
                                 size: 18,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ],
                           ),
@@ -223,5 +303,111 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
     setState(() => _selected = result);
     if (!mounted) return;
     _reload(context.read<SettingsState>().showNsfw);
+  }
+}
+
+Future<List<Map>> _filters(LibraryState lib) async {
+  final raw = await lib.readDocument('savedFilters');
+  return raw is Map && raw['items'] is List
+      ? (raw['items'] as List).whereType<Map>().toList()
+      : <Map>[];
+}
+
+class FollowingScreen extends StatefulWidget {
+  const FollowingScreen({super.key, this.filters = false});
+  final bool filters;
+  @override
+  State<FollowingScreen> createState() => _FollowingState();
+}
+
+class _FollowingState extends State<FollowingScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final lib = context.read<LibraryState>();
+    final l = L10n.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l(widget.filters ? 'filtersSaved' : 'following')),
+      ),
+      body: FutureBuilder<List<Map>>(
+        future: widget.filters ? _filters(lib) : lib.facets(),
+        builder: (context, snapshot) {
+          final rows = snapshot.data ?? [];
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (rows.isEmpty) return Center(child: Text(l('common.noMore')));
+          return ListView(
+            children: [
+              for (final kind
+                  in widget.filters
+                      ? ['filtersSaved']
+                      : ['va', 'circle', 'tag']) ...[
+                if (!widget.filters) ListTile(title: Text(l(kind))),
+                for (final row in rows.where(
+                  (r) => widget.filters || r['kind'] == kind,
+                ))
+                  ListTile(
+                    title: Text('${row['display_name'] ?? row['name']}'),
+                    onTap: () async {
+                      final id = row['remote_id']?.toString();
+                      final query = widget.filters
+                          ? WorkQuery(
+                              tags: (row['tags'] as List)
+                                  .whereType<int>()
+                                  .toList(),
+                              vas: (row['vas'] as List)
+                                  .whereType<String>()
+                                  .toList(),
+                              circles: (row['circles'] as List)
+                                  .whereType<int>()
+                                  .toList(),
+                            )
+                          : null;
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => TagBrowseScreen(
+                            query: query,
+                            kind: widget.filters ? null : kind,
+                            remoteId: id,
+                            name: row['display_name'] as String?,
+                            initialTag: kind == 'tag'
+                                ? Tag(
+                                    id: int.parse(id!),
+                                    name: row['display_name'] as String,
+                                  )
+                                : null,
+                          ),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    trailing: IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () async {
+                        if (widget.filters) {
+                          await lib.writeDocument('savedFilters', {
+                            'schemaVersion': 1,
+                            'items': rows.where((e) => e != row).toList(),
+                          });
+                        } else {
+                          await lib.follow(
+                            kind,
+                            row['remote_id'] as String,
+                            '',
+                            false,
+                          );
+                        }
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
   }
 }

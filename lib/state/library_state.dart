@@ -23,6 +23,9 @@ class LibraryState extends ChangeNotifier {
   });
   Future<void> writeDocuments(Map<String, Object?> values) =>
       _serial(() => _db.writeDocuments(values));
+  Future<List<Map<String, Object?>>> facets() => _db.facets();
+  Future<void> follow(String kind, String id, String name, bool enabled) =>
+      _serial(() => _db.follow(kind, id, name, enabled));
   Future<String> exportBackup() => _serial(_db.exportBackup);
   Future<void> importBackup(String source) async {
     await _serial(() => _db.importBackup(source));
@@ -243,6 +246,7 @@ class LibraryState extends ChangeNotifier {
     }
     await _db.clearProgress();
     await _db.clearDocuments();
+    await _db.clearFacets();
     _autoSubtitleCacheStats = AutoSubtitleCacheStats.empty;
     _documentsVersion++;
     _favorites = const [];

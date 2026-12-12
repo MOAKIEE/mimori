@@ -21,6 +21,22 @@ void main() {
     expect(await db.resumable(2), isEmpty);
     await db.close();
   });
+  test('facets merge once and legacy backups remain readable', () async {
+    final db = await LibraryDb.open(path: inMemoryDatabasePath);
+    await db.follow('va', 'a', 'A', true);
+    final source = await db.exportBackup();
+    await db.clearFacets();
+    await db.importBackup(source);
+    await db.importBackup(source);
+    expect(await db.facets(), hasLength(1));
+    final old = jsonDecode(source);
+    old['version'] = 1;
+    old['tables'].remove('saved_facets');
+    await db.importBackup(jsonEncode(old));
+    await db.follow('va', 'a', 'A', false);
+    expect(await db.facets(), isEmpty);
+    await db.close();
+  });
   test('favorites beyond 500 survive refresh; backup merges atomically and remaps lists', () async {
     final db = await LibraryDb.open(path: inMemoryDatabasePath);
     for (var i = 1; i <= 501; i++) {

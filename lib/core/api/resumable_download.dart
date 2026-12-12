@@ -53,8 +53,9 @@ class ResumableDownload {
       throw FormatException('下载请求失败（HTTP ${response.statusCode}）');
     }
     if (response.statusCode == 200) {
-      if (offset > 0)
+      if (offset > 0) {
         DiagnosticLogger.instance.log(DiagnosticEvent.downloadRestart);
+      }
       offset = 0;
     }
     final range = response.headers.value('content-range');

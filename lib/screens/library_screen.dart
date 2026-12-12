@@ -1,3 +1,5 @@
+import 'tag_browse_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -114,6 +116,14 @@ class LibraryScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
+          ListTile(
+            leading: const Icon(Icons.star_border),
+            title: Text(l('following')),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FollowingScreen()),
+            ),
+          ),
           AppGroupCard(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
@@ -290,11 +300,7 @@ class _AccountCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.person_outline_rounded,
-                  color: fg,
-                  size: 22,
-                ),
+                Icon(Icons.person_outline_rounded, color: fg, size: 22),
                 const SizedBox(width: 8),
                 Text(
                   l('library.notLoggedIn'),

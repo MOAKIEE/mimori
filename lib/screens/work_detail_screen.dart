@@ -891,7 +891,19 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
                   runSpacing: 8,
                   children: [
                     for (final va in _work.vas)
-                      Chip(
+                      ActionChip(
+                        onPressed: va.id.isEmpty
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => TagBrowseScreen(
+                                    kind: 'va',
+                                    name: va.name,
+                                    remoteId: va.id,
+                                  ),
+                                ),
+                              ),
                         avatar: const Icon(Icons.person_outline, size: 16),
                         label: Text(va.name),
                         visualDensity: VisualDensity.compact,
@@ -1146,11 +1158,25 @@ class _HeaderCard extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            work.circleName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall,
+                          child: InkWell(
+                            onTap: work.circleId <= 0
+                                ? null
+                                : () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => TagBrowseScreen(
+                                        kind: 'circle',
+                                        name: work.circleName,
+                                        remoteId: work.circleId.toString(),
+                                      ),
+                                    ),
+                                  ),
+                            child: Text(
+                              work.circleName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),

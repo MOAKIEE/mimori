@@ -56,6 +56,11 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'tag': '标签',
+  'va': '声优',
+  'circle': '社团',
+  'filtersSaved': '常用筛选',
+  'following': '关注',
   'onlyErrors': '仅错误',
   'diagnostics': '诊断日志',
   'secureHint': '同时禁止应用内截屏和录屏',
@@ -433,6 +438,11 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'tag': 'タグ',
+  'va': '声優',
+  'circle': 'サークル',
+  'filtersSaved': '保存した条件',
+  'following': 'フォロー',
   'onlyErrors': 'エラーのみ',
   'diagnostics': '診断ログ',
   'secureHint': 'スクリーンショットと画面録画も無効になります',
@@ -813,6 +823,11 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'tag': 'Tag',
+  'va': 'Voice actor',
+  'circle': 'Circle',
+  'filtersSaved': 'Saved filters',
+  'following': 'Following',
   'onlyErrors': 'Errors only',
   'diagnostics': 'Diagnostics',
   'secureHint': 'Also blocks screenshots and screen recording',

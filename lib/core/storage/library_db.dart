@@ -14,7 +14,7 @@ class LibraryDb {
 
   final Database _db;
 
-  static const int _version = 3;
+  static const int _version = 4;
   static const String _name = 'mimori_library.db';
 
   static Future<LibraryDb> open({String? path}) async {
@@ -37,11 +37,13 @@ class LibraryDb {
         );
       }
       if (old < 3) await _createDocuments(db);
+      if (old < 4) await _createFacets(db);
     },
   );
 
   static Future<void> _createSchema(Database db, int version) async {
     await _createDocuments(db);
+    await _createFacets(db);
     await db.execute('''
           CREATE TABLE favorites (
             work_id INTEGER PRIMARY KEY,
@@ -439,7 +441,31 @@ class LibraryDb {
     }
   }
 
+  static Future<void> _createFacets(Database db) => db.execute(
+    "CREATE TABLE saved_facets(kind TEXT NOT NULL,remote_id TEXT NOT NULL,display_name TEXT NOT NULL,sort_order INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,PRIMARY KEY(kind,remote_id))",
+  );
+  Future<List<Map<String, Object?>>> facets() =>
+      _db.query('saved_facets', orderBy: 'sort_order,created_at DESC');
+  Future<void> follow(String kind, String id, String name, bool enabled) async {
+    if (enabled) {
+      await _db.insert('saved_facets', {
+        'kind': kind,
+        'remote_id': id,
+        'display_name': name,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    } else {
+      await _db.delete(
+        'saved_facets',
+        where: 'kind=? AND remote_id=?',
+        whereArgs: [kind, id],
+      );
+    }
+  }
+
+  Future<void> clearFacets() => _db.delete('saved_facets');
   static const _backupTables = [
+    'saved_facets',
     'favorites',
     'history',
     'local_playlists',
@@ -454,11 +480,11 @@ class LibraryDb {
     }
     tables['documents'] = await txn.query(
       'documents',
-      where: "key LIKE 'bookmarks:%' OR key LIKE 'subtitle:%'",
+      where: "key LIKE 'bookmarks:%' OR key LIKE 'subtitle:%' OR key='savedFilters'",
     );
     return jsonEncode({
       'format': 'mimori-library',
-      'version': 1,
+      'version': 2,
       'tables': tables,
     });
   });
@@ -469,11 +495,12 @@ class LibraryDb {
     const supportedFormats = {'mimori-library', 'asmr-one-library'};
     if (root is! Map ||
         !supportedFormats.contains(root['format']) ||
-        root['version'] != 1 ||
+        ![1, 2].contains(root['version']) ||
         root['tables'] is! Map) {
       throw const FormatException('不支持的备份格式');
     }
     final tables = root['tables'] as Map;
+    tables.putIfAbsent('saved_facets', () => []);
     for (final table in [..._backupTables, 'documents']) {
       if (tables[table] is! List ||
           (tables[table] as List).any((r) => r is! Map)) {
@@ -481,6 +508,16 @@ class LibraryDb {
       }
     }
     await _db.transaction((txn) async {
+      for (final raw in tables['saved_facets'] as List) {
+        final row = Map<String, Object?>.from(raw as Map);
+        if (['va', 'tag', 'circle'].contains(row['kind'])) {
+          await txn.insert(
+            'saved_facets',
+            row,
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        }
+      }
       for (final table in ['favorites', 'history', 'progress']) {
         for (final raw in tables[table] as List) {
           final row = Map<String, Object?>.from(raw as Map);
@@ -529,10 +566,47 @@ class LibraryDb {
       for (final raw in tables['documents'] as List) {
         final row = Map<String, Object?>.from(raw as Map);
         final key = row['key'] as String;
-        if (!key.startsWith('bookmarks:') && !key.startsWith('subtitle:')) {
+        if (key != 'savedFilters' &&
+            !key.startsWith('bookmarks:') &&
+            !key.startsWith('subtitle:')) {
           throw const FormatException('备份包含不支持的数据');
         }
         final value = jsonDecode(row['value'] as String);
+        if (key == 'savedFilters') {
+          if (value is! Map ||
+              value['schemaVersion'] != 1 ||
+              value['items'] is! List)
+            continue;
+          final existing = await txn.query(
+            'documents',
+            where: 'key=?',
+            whereArgs: [key],
+          );
+          final local = existing.isEmpty
+              ? null
+              : jsonDecode(existing.first['value'] as String);
+          final merged = <String, Map>{};
+          for (final item in [
+            if (local is Map && local['items'] is List) ...local['items'],
+            ...value['items'],
+          ]) {
+            if (item is! Map ||
+                item['name'] is! String ||
+                item['tags'] is! List ||
+                item['vas'] is! List ||
+                item['circles'] is! List)
+              continue;
+            merged.putIfAbsent(
+              jsonEncode([item['tags'], item['vas'], item['circles']]),
+              () => item,
+            );
+          }
+          await _writeDocument(txn, key, {
+            'schemaVersion': 1,
+            'items': merged.values.toList(),
+          });
+          continue;
+        }
         if (key.startsWith('bookmarks:')) {
           final existing = await txn.query(
             'documents',
