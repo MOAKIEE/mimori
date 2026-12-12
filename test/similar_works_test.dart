@@ -27,6 +27,9 @@ import 'player_state_test.dart' show TestAudio;
 
 class _SimilarLibrary extends DownloadLibrary {
   @override
+  Future<List<String>> resumable(int id) async => [];
+
+  @override
   bool isFavorite(int workId) => false;
 
   @override

@@ -38,8 +38,8 @@ class AppPrefs {
       // 首次迁移失败时保留旧凭据，下一次启动重试。
       prefs._token ??= legacy;
       if (legacy == null) {
-        prefs.needsLogin = true;
         await prefs.saveToken(null);
+        prefs.needsLogin = true;
       }
     }
     return prefs;
