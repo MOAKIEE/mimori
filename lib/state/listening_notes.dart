@@ -620,6 +620,7 @@ class ListeningNotes extends ChangeNotifier {
               'source': _source,
               'language': lang,
               'ruleVersion': SubtitleMatcher.ruleVersion,
+              'reason': ?matchReason?.name,
               'offsetMs': offsetMs,
             });
           }
@@ -639,6 +640,7 @@ class ListeningNotes extends ChangeNotifier {
               'source': cached.source,
               'language': lang,
               'ruleVersion': SubtitleMatcher.ruleVersion,
+              'reason': ?matchReason?.name,
               'offsetMs': cached.offsetMs,
             });
           }
@@ -733,6 +735,7 @@ class ListeningNotes extends ChangeNotifier {
           'source': source,
           'language': lang,
           'ruleVersion': SubtitleMatcher.ruleVersion,
+          'reason': ?matchReason?.name,
           'offsetMs': preservedOffset,
         });
 
@@ -761,6 +764,7 @@ class ListeningNotes extends ChangeNotifier {
       final parsed = Subtitles.parse(cached.source);
       if (!_isSubtitleCurrent(itemKey, generation)) return true;
       cues = parsed;
+      matchReason ??= cached.reason;
       subtitleName = cached.name;
       _source = cached.source;
       offsetMs = cached.offsetMs;
@@ -927,6 +931,7 @@ class ListeningNotes extends ChangeNotifier {
         'source': _source,
         'language': _matchedLanguage ?? _preferredLanguage(),
         'ruleVersion': SubtitleMatcher.ruleVersion,
+        'reason': ?matchReason?.name,
         'offsetMs': value,
       });
       await _writeAttachmentOffset(itemKey, attachmentId, value);
@@ -1015,6 +1020,7 @@ class _CachedAutoSubtitle {
     required this.name,
     required this.source,
     required this.language,
+    this.reason,
     required this.ruleVersion,
     required this.offsetMs,
   });
@@ -1023,6 +1029,7 @@ class _CachedAutoSubtitle {
   final String name;
   final String source;
   final String language;
+  final SubtitleMatchReason? reason;
   final int ruleVersion;
   final int offsetMs;
 
@@ -1047,6 +1054,9 @@ class _CachedAutoSubtitle {
       name: name,
       source: source,
       language: language,
+      reason: SubtitleMatchReason.values
+          .where((v) => v.name == raw['reason'])
+          .firstOrNull,
       ruleVersion: ruleVersion,
       offsetMs: offsetMs,
     );

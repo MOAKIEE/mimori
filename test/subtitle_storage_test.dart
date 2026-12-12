@@ -123,6 +123,14 @@ void main() {
       await notes.importSubtitle('manual.lrc', '[00:01.00]Manual Body');
       await notes.setOffset(450);
       expect(notes.offsetMs, 450);
+      settings.bilingualSubtitles = true;
+      await notes.setSecondary('secondary.lrc', '[00:02.00]Second');
+      await notes.setSecondaryOffset(-300);
+      expect(notes.secondaryOffset, -300);
+      expect(notes.offsetMs, 450);
+      expect(notes.secondaryCues.single.text, 'Second');
+      settings.bilingualSubtitles = false;
+      expect(notes.secondaryCues, isEmpty);
 
       // Track 2: simulate legacy auto-matched subtitle record with offset -750ms
       // (only inside matchedSubtitle, before subtitleOffset existed).
