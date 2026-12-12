@@ -127,6 +127,17 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(indent: 56, endIndent: 16),
                 SwitchListTile(
+                  title: Text(l('mediaPrivacy')),
+                  value: settings.mediaNotificationPrivacy,
+                  onChanged: (v) => settings.mediaNotificationPrivacy = v,
+                ),
+                SwitchListTile(
+                  title: Text(l('secure')),
+                  subtitle: Text(l('secureHint')),
+                  value: settings.secureScreen,
+                  onChanged: (v) => settings.secureScreen = v,
+                ),
+                SwitchListTile(
                   secondary: const Icon(Icons.blur_on_rounded),
                   title: Text(l('settings.blurNsfw')),
                   value: settings.blurNsfw,

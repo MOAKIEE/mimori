@@ -3,12 +3,15 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show Size;
+import 'dart:ui' show Size, PlatformDispatcher;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart' as ja;
-import 'package:just_audio_background/just_audio_background.dart';
+
+import '../core/playback/media_metadata_factory.dart';
+import '../l10n/app_localizations.dart';
+
 import 'package:palette_generator/palette_generator.dart';
 import 'package:path/path.dart' as p;
 
@@ -29,6 +32,7 @@ class PlayItem {
     required this.url,
     required this.coverUrl,
     this.hash,
+    this.nsfw,
     this.circleName = '',
     this.folderLabel = '',
     this.duration,
@@ -42,6 +46,9 @@ class PlayItem {
   final String url;
   final String coverUrl;
   final String? hash;
+  final bool? nsfw;
+  bool shouldBlur(bool enabled) => enabled && nsfw == true;
+  String visibleCover(bool enabled) => enabled && nsfw == null ? '' : coverUrl;
   final String circleName;
   final String folderLabel;
   final Duration? duration;
@@ -60,6 +67,7 @@ class PlayerState extends ChangeNotifier {
     ApiClient? api,
     StreamAudioCache? audioCache,
     String? Function()? accountScope,
+    this.ratingFor,
     this.readSession,
     this.writeSession,
     DateTime Function()? now,
@@ -72,6 +80,7 @@ class PlayerState extends ChangeNotifier {
        _player = audioPlayer ?? ja.AudioPlayer() {
     _autoPlayNext = settings.autoPlayNext;
     _streamCacheEnabled = settings.streamCacheEnabled;
+    _lastTitle = _privacyTitle;
     _settings.addListener(_settingsChanged);
     _player.setSpeed(settings.playbackSpeed);
     _bind();
@@ -150,6 +159,7 @@ class PlayerState extends ChangeNotifier {
                     'hash': item.hash,
                     'url': _cleanUrl(item.url),
                     'coverUrl': item.coverUrl,
+                    'nsfw': item.nsfw,
                     'circleName': item.circleName,
                     'folderLabel': item.folderLabel,
                     'duration': item.duration?.inMilliseconds,
@@ -221,6 +231,7 @@ class PlayerState extends ChangeNotifier {
             url: _queueUrl(m['url'] as String?),
             coverUrl: m['coverUrl'] as String,
             hash: m['hash'] as String?,
+            nsfw: m['nsfw'] as bool? ?? ratingFor?.call(m['workId'] as int),
             circleName: m['circleName'] as String? ?? '',
             folderLabel: m['folderLabel'] as String? ?? '',
             localPath: local,
@@ -296,6 +307,13 @@ class PlayerState extends ChangeNotifier {
     notifyListeners();
   }
 
+  final bool? Function(int)? ratingFor;
+  String? get _privacyTitle => _settings.mediaNotificationPrivacy
+      ? L10n.forLocale(_settings.locale ?? PlatformDispatcher.instance.locale)(
+          'listening',
+        )
+      : null;
+  String? _lastTitle;
   late bool _autoPlayNext;
   late bool _streamCacheEnabled;
   bool _singleSource = false;
@@ -431,7 +449,9 @@ class PlayerState extends ChangeNotifier {
     final autoPlayChanged = _autoPlayNext != _settings.autoPlayNext;
     final cacheToggleChanged =
         _streamCacheEnabled != _settings.streamCacheEnabled;
-    if (!autoPlayChanged && !cacheToggleChanged) return;
+    final privacyChanged = _lastTitle != _privacyTitle;
+    _lastTitle = _privacyTitle;
+    if (!privacyChanged && !autoPlayChanged && !cacheToggleChanged) return;
     _autoPlayNext = _settings.autoPlayNext;
     _streamCacheEnabled = _settings.streamCacheEnabled;
     if (_queue.isEmpty) return;
@@ -441,7 +461,7 @@ class PlayerState extends ChangeNotifier {
         _audioCache.releaseRouteGroup(buildingGroup);
       }
     }
-    if (autoPlayChanged) {
+    if (autoPlayChanged || privacyChanged) {
       unawaited(_reloadPlaybackMode(resetPlatform: cacheToggleChanged));
     } else if (cacheToggleChanged && _audioCache != null) {
       final hasOnlineItem = _queue.any(
@@ -752,6 +772,7 @@ class PlayerState extends ChangeNotifier {
           localPath: local,
           lowQuality: !useLocal && (target?.lowQuality ?? false),
           coverUrl: cover,
+          nsfw: work.nsfwExplicit,
           circleName: work.circleName,
           folderLabel: t.folderLabel,
           duration: t.hasDuration
@@ -822,6 +843,7 @@ class PlayerState extends ChangeNotifier {
             url: '',
             localPath: e.value,
             coverUrl: cover,
+            nsfw: work.nsfwExplicit,
             circleName: work.circleName,
           ),
         )
@@ -866,6 +888,7 @@ class PlayerState extends ChangeNotifier {
       localPath: local,
       lowQuality: !useLocal && (target?.lowQuality ?? false),
       coverUrl: cover,
+      nsfw: work.nsfwExplicit,
       circleName: work.circleName,
       folderLabel: track.folderLabel,
       duration: track.hasDuration
@@ -964,8 +987,7 @@ class PlayerState extends ChangeNotifier {
   List<String> _mediaIds(List<PlayItem> items) {
     final seen = <String>{};
     return [
-      for (var i = 0; i < items.length; i++)
-        _uniqueMediaId(items[i], i, seen),
+      for (var i = 0; i < items.length; i++) _uniqueMediaId(items[i], i, seen),
     ];
   }
 
@@ -980,8 +1002,9 @@ class PlayerState extends ChangeNotifier {
     return unique;
   }
 
-  String? _currentAccountScope() =>
-      _accountScope != null ? _accountScope() : (_api.hasToken ? null : 'guest');
+  String? _currentAccountScope() => _accountScope != null
+      ? _accountScope()
+      : (_api.hasToken ? null : 'guest');
 
   String? _desiredCacheScope() =>
       (_settings.streamCacheEnabled && _audioCache != null)
@@ -1069,13 +1092,14 @@ class PlayerState extends ChangeNotifier {
     }
     return ja.AudioSource.uri(
       uri,
-      tag: MediaItem(
+      tag: MediaMetadataFactory.create(
         id: mediaId,
         title: item.title,
         album: item.workTitle,
-        artist: item.circleName.isEmpty ? null : item.circleName,
+        artist: item.circleName,
+        cover: item.coverUrl,
         duration: item.duration,
-        artUri: item.coverUrl.isEmpty ? null : Uri.parse(item.coverUrl),
+        privateTitle: _privacyTitle,
       ),
     );
   }

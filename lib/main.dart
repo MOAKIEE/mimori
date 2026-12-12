@@ -117,6 +117,7 @@ class _BootstrapAppState extends State<BootstrapApp> {
       library: _library,
       audioCache: _audioCache,
       accountScope: () => _auth.cacheAccountScope,
+      ratingFor: (id) => [..._library.history, ..._library.favorites].where((w) => w.id == id).firstOrNull?.nsfwExplicit,
       readSession: _library.readDocuments,
       writeSession: _library.writeDocuments,
     );

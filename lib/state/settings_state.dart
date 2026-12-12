@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api/api_client.dart';
 import '../core/storage/app_prefs.dart';
@@ -8,6 +9,7 @@ import '../core/theme/app_theme.dart';
 class SettingsState extends ChangeNotifier {
   SettingsState(this._prefs) {
     _api.attachPrefs(_prefs);
+    if (secureScreen) _applySecure(true);
   }
 
   final AppPrefs _prefs;
@@ -137,6 +139,25 @@ class SettingsState extends ChangeNotifier {
   String get formatPreference => _prefs.formatPreference;
   set formatPreference(String v) {
     _prefs.formatPreference = v;
+    notifyListeners();
+  }
+
+  bool get mediaNotificationPrivacy => _prefs.mediaNotificationPrivacy;
+  set mediaNotificationPrivacy(bool v) {
+    _prefs.mediaNotificationPrivacy = v;
+    notifyListeners();
+  }
+
+  bool get secureScreen => _prefs.secureScreen;
+  void _applySecure(bool v) {
+    const MethodChannel('com.moakiee.mimori/privacy')
+        .invokeMethod<void>('setSecureScreen', v)
+        .ignore();
+  }
+
+  set secureScreen(bool v) {
+    _applySecure(v);
+    _prefs.secureScreen = v;
     notifyListeners();
   }
 

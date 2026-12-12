@@ -174,6 +174,12 @@ class AppPrefs {
   String get formatPreference =>
       _sp.getString('formatPreference') ?? 'mp3,flac,wav';
   set formatPreference(String v) => _sp.setString('formatPreference', v);
+  bool get mediaNotificationPrivacy =>
+      _sp.getBool('mediaNotificationPrivacy') ?? false;
+  set mediaNotificationPrivacy(bool v) =>
+      _sp.setBool('mediaNotificationPrivacy', v);
+  bool get secureScreen => _sp.getBool('secureScreen') ?? false;
+  set secureScreen(bool v) => _sp.setBool('secureScreen', v);
   bool get preferLowQuality => _sp.getBool(_kLowQuality) ?? false;
 
   set preferLowQuality(bool v) => _sp.setBool(_kLowQuality, v);

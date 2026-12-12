@@ -463,6 +463,15 @@ void main() {
       expect(player.currentIndex, 0);
       expect(mediaItems[audio.index!].id, 'work:10:hash:10/0');
 
+      final position = audio.position;
+      final playing = audio.playing;
+      settings.mediaNotificationPrivacy = true;
+      await Future<void>.delayed(Duration.zero);
+      expect(((audio.sources.first as UriAudioSource).tag as MediaItem).artUri, isNull);
+      expect(audio.position, position);
+      expect(audio.playing, playing);
+      settings.mediaNotificationPrivacy = false;
+      await Future<void>.delayed(Duration.zero);
       // 单曲模式下无 hash 曲目仍保留其在原队列中的唯一索引标识
       settings.autoPlayNext = false;
       await Future<void>.delayed(Duration.zero);

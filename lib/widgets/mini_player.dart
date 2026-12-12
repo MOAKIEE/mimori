@@ -1,3 +1,5 @@
+import '../state/settings_state.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -64,7 +66,12 @@ class MiniPlayer extends StatelessWidget {
                               child: MotionFade(
                                 child: CoverImage(
                                   key: ValueKey(item.workId),
-                                  url: item.coverUrl,
+                                  url: item.visibleCover(
+                                    context.watch<SettingsState>().blurNsfw,
+                                  ),
+                                  blur: item.shouldBlur(
+                                    context.watch<SettingsState>().blurNsfw,
+                                  ),
                                   seedId: item.workId,
                                   radius: 11,
                                 ),

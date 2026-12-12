@@ -95,7 +95,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           MotionFade(
             child: CoverImage(
               key: ValueKey(item.workId),
-              url: item.coverUrl,
+              url: item.visibleCover(context.watch<SettingsState>().blurNsfw),
+              blur: item.shouldBlur(context.watch<SettingsState>().blurNsfw),
               seedId: item.workId,
               radius: 0,
             ),
@@ -195,7 +196,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                             child: MotionFade(
                                               child: CoverImage(
                                                 key: ValueKey(item.workId),
-                                                url: item.coverUrl,
+                                                url: item.visibleCover(
+                                                  context
+                                                      .watch<SettingsState>()
+                                                      .blurNsfw,
+                                                ),
+                                                blur: item.shouldBlur(
+                                                  context
+                                                      .watch<SettingsState>()
+                                                      .blurNsfw,
+                                                ),
                                                 seedId: item.workId,
                                                 radius: 24,
                                               ),
@@ -338,9 +348,8 @@ class _StageToggleButton extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelMedium?.copyWith(color: color),
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: color),
                 ),
               ],
             ),

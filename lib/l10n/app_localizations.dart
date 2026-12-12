@@ -56,6 +56,10 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'secureHint': '同时禁止应用内截屏和录屏',
+  'secure': '隐藏最近任务预览',
+  'listening': '正在收听',
+  'mediaPrivacy': '隐藏系统媒体信息',
   'pickNone': '清空',
   'inQueue': '已在队列',
   'complete': '已全部下载',
@@ -428,6 +432,10 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'secureHint': 'スクリーンショットと画面録画も無効になります',
+  'secure': '履歴のプレビューを隠す',
+  'listening': '再生中',
+  'mediaPrivacy': 'メディア情報を隠す',
   'pickNone': '解除',
   'inQueue': '待機中',
   'complete': '保存済み',
@@ -803,6 +811,10 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'secureHint': 'Also blocks screenshots and screen recording',
+  'secure': 'Hide recent app preview',
+  'listening': 'Listening',
+  'mediaPrivacy': 'Hide system media details',
   'pickNone': 'Clear',
   'inQueue': 'In queue',
   'complete': 'Downloaded',
