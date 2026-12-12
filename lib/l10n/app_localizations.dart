@@ -56,6 +56,13 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'pickNone': '清空',
+  'inQueue': '已在队列',
+  'complete': '已全部下载',
+  'partial': '部分已下载',
+  'unknownSize': '大小未知',
+  'pickAll': '全选',
+  'pickMain': '智能选中正片',
   'formats': '格式优先级',
   'withSe': '有音效',
   'withoutSe': '无音效',
@@ -421,6 +428,13 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'pickNone': '解除',
+  'inQueue': '待機中',
+  'complete': '保存済み',
+  'partial': '一部保存済み',
+  'unknownSize': 'サイズ不明',
+  'pickAll': 'すべて選択',
+  'pickMain': '本編を選択',
   'formats': '形式の優先順位',
   'withSe': 'SEあり',
   'withoutSe': 'SEなし',
@@ -789,6 +803,13 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'pickNone': 'Clear',
+  'inQueue': 'In queue',
+  'complete': 'Downloaded',
+  'partial': 'Partially downloaded',
+  'unknownSize': 'Unknown size',
+  'pickAll': 'Select all',
+  'pickMain': 'Select main',
   'formats': 'Format priority',
   'withSe': 'With effects',
   'withoutSe': 'Without effects',

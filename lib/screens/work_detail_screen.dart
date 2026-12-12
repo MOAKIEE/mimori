@@ -21,6 +21,7 @@ import '../state/library_state.dart';
 import '../state/listening_notes.dart';
 import '../state/player_state.dart';
 import '../state/settings_state.dart';
+import '../widgets/download_picker_sheet.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/player_scaffold.dart';
 import '../widgets/common.dart';
@@ -493,12 +494,13 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
           duration: r.duration,
           size: r.size,
         );
-        if (r.folderLabel.isNotEmpty)
+        if (r.folderLabel.isNotEmpty) {
           node = TrackNode(
             type: 'folder',
             title: r.folderLabel,
             children: [node],
           );
+        }
         local.add(node);
       }
       if (!mounted || _work.id != workId) return;
@@ -660,7 +662,31 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
     }
     final downloads = context.read<DownloadState>();
     final auth = context.read<AuthState>();
-    final result = await downloads.enqueueWork(_work, _flatTracks);
+    final id = _work.id;
+    final lib = context.read<LibraryState>();
+    final selected = await pickDownloads(
+      context,
+      _flatTracks,
+      _plan(context.read<SettingsState>()),
+      lib.downloads.where((r) => r.workId == id).map((r) => r.hash).toSet(),
+      downloads
+          .tasksOf(id)
+          .where(
+            (t) =>
+                t.status != DownloadStatus.cancelled &&
+                t.status != DownloadStatus.done,
+          )
+          .map((t) => t.hash)
+          .toSet(),
+    );
+    if (selected == null || !mounted || id != _work.id) return;
+    await lib.writeDocument('trackCount:$id', _flatTracks.length);
+    if (!mounted || id != _work.id) return;
+    final result = await downloads.enqueueWork(
+      _work,
+      _flatTracks,
+      selected: selected,
+    );
     if (!mounted) return;
     if (result.queued == 0) {
       _toast(auth.hasToken ? l('common.noMore') : l('download.needLogin'));
@@ -711,6 +737,13 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
       (s) => s.isFavorite(_work.id),
     );
     final downloads = context.watch<DownloadState>();
+    final done = context
+        .watch<LibraryState>()
+        .downloads
+        .where((r) => r.workId == _work.id)
+        .map((r) => r.hash)
+        .toSet();
+    final completed = _flatTracks.where((t) => done.contains(t.hash)).length;
     final tasks = downloads.tasksOf(_work.id);
     final activeTasks = tasks.where((t) => t.isActive).length;
 
@@ -777,6 +810,9 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
                   : settings.smartPlaybackEnabled
                   ? plan.tracks.length
                   : _flatTracks.length,
+              downloadLabel: completed == 0
+                  ? l('action.download')
+                  : '${l(completed == _flatTracks.length ? 'complete' : 'partial')} $completed/${_flatTracks.length}',
               activeDownloads: activeTasks,
               trackLoading: _loadingTracks,
               hasToken: context.watch<AuthState>().hasToken,
@@ -1027,6 +1063,7 @@ class _HeaderCard extends StatelessWidget {
     required this.isFavorite,
     required this.playLabel,
     required this.trackCount,
+    required this.downloadLabel,
     required this.activeDownloads,
     required this.trackLoading,
     required this.hasToken,
@@ -1050,6 +1087,7 @@ class _HeaderCard extends StatelessWidget {
   final bool isFavorite;
   final String playLabel;
   final int trackCount;
+  final String downloadLabel;
   final int activeDownloads;
   final bool trackLoading;
   final bool hasToken;
@@ -1256,7 +1294,7 @@ class _HeaderCard extends StatelessWidget {
                     : Icons.download_outlined,
                 label: activeDownloads > 0
                     ? l('detail.downloadingCount', {'n': activeDownloads})
-                    : l('action.download'),
+                    : downloadLabel,
                 active: activeDownloads > 0,
                 onTap: onDownload,
               ),

@@ -354,6 +354,40 @@ class _WorkDownloadGroup extends StatelessWidget {
                   ),
                 ],
               ),
+              FutureBuilder<Object?>(
+                future: library.readDocument('trackCount:$workId'),
+                builder: (context, snapshot) {
+                  final total = snapshot.data;
+                  if (total is! int) return const SizedBox.shrink();
+                  return Text(
+                    '${l(rows.length >= total ? 'complete' : 'partial')} ${rows.length}/$total',
+                  );
+                },
+              ),
+              for (final folder in rows.map((r) => r.folderLabel).toSet())
+                ExpansionTile(
+                  title: Text(folder.isEmpty ? '/' : folder),
+                  children: [
+                    for (final r in rows.where((r) => r.folderLabel == folder))
+                      ListTile(
+                        title: Text(r.title),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _confirmDelete(context, [r.hash]),
+                        ),
+                      ),
+                    TextButton.icon(
+                      onPressed: () => _confirmDelete(
+                        context,
+                        rows
+                            .where((r) => r.folderLabel == folder)
+                            .map((r) => r.hash),
+                      ),
+                      icon: const Icon(Icons.folder_delete_outlined),
+                      label: Text(l('common.delete')),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -387,7 +421,10 @@ class _WorkDownloadGroup extends StatelessWidget {
     return null;
   }
 
-  Future<void> _confirmDelete(BuildContext context) async {
+  Future<void> _confirmDelete(
+    BuildContext context, [
+    Iterable<String>? hashes,
+  ]) async {
     final l = L10n.of(context);
     final ok = await showDialog<bool>(
       context: context,
@@ -406,6 +443,16 @@ class _WorkDownloadGroup extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) onDelete();
+    if (ok != true || !context.mounted) return;
+    if (hashes == null) return onDelete();
+    final n = await context.read<DownloadState>().deleteWorkTrackHashes(
+      workId,
+      hashes,
+    );
+    if (n > 0 && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l('download.deleteFailed', {'n': n}))),
+      );
+    }
   }
 }

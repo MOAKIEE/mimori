@@ -124,6 +124,7 @@ class _BootstrapAppState extends State<BootstrapApp> {
     _auth = AuthState(widget.prefs, onTokenChanged: _player.refreshTokens);
     _downloads = DownloadState(
       _library,
+      currentPath: () => _player.currentItem?.localPath,
       readQueue: () => _library.readDocument('downloadQueue'),
       writeQueue: (value) => _library.writeDocument('downloadQueue', value),
     );

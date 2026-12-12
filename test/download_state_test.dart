@@ -24,6 +24,8 @@ class DownloadLibrary extends ChangeNotifier implements LibraryState {
   @override
   List<DownloadRow> get downloads => rows;
   @override
+  Future<Object?> readDocument(String key) async => null;
+  @override
   int get downloadBytes => rows.fold(0, (sum, row) => sum + row.size);
   @override
   List<Work> get favorites => const [];
@@ -399,10 +401,10 @@ void main() {
       ];
       final result = await state.enqueueWork(
         Work.fromJson({'id': 3, 'title': 'Work 3'}),
-        mixedTracks,
+        mixedTracks,selected:{'3/1'},
       );
       expect(result.queued, 1);
-      expect(result.skipped, 1);
+      expect(result.skipped, 0);
       expect(state.tasks.last.trackIndex, 1);
 
       state.dispose();

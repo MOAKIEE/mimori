@@ -64,6 +64,7 @@ class DownloadState extends ChangeNotifier {
     this._library, {
     DownloadFile? downloadFile,
     Future<Directory> Function(int)? workDirectory,
+    this.currentPath,
     this.readQueue,
     this.writeQueue,
     Future<List<ConnectivityResult>> Function()? checkNetwork,
@@ -72,6 +73,7 @@ class DownloadState extends ChangeNotifier {
        _workDirectory = workDirectory ?? _workDir,
        _checkNetwork = checkNetwork ?? Connectivity().checkConnectivity;
 
+  final String? Function()? currentPath;
   final LibraryState _library;
   final ApiClient _api = ApiClient.instance;
   final DownloadFile _downloadFile;
@@ -256,8 +258,9 @@ class DownloadState extends ChangeNotifier {
   /// 返回 `({queued, skipped})`：`skipped` 为已下载或无法解析地址的曲目数。
   Future<({int queued, int skipped})> enqueueWork(
     Work work,
-    List<AudioTrack> tracks,
-  ) async {
+    List<AudioTrack> tracks, {
+    Set<String>? selected,
+  }) async {
     if (readQueue != null) await initialize();
     var queued = 0;
     var skipped = 0;
@@ -269,6 +272,7 @@ class DownloadState extends ChangeNotifier {
     for (var i = 0; i < tracks.length; i++) {
       final t = tracks[i];
       final hash = t.hash;
+      if (selected != null && !selected.contains(hash)) continue;
       if (hash == null || hash.isEmpty) {
         skipped++;
         continue;
@@ -477,21 +481,39 @@ class DownloadState extends ChangeNotifier {
   }
 
   /// 删除作品的本地文件，返回删除失败的文件数。
-  Future<int> deleteWorkFiles(int workId) async {
+  Future<int> deleteWorkFiles(int workId) => _deleteSelection(workId, null);
+  Future<int> deleteWorkTrackHashes(int workId, Iterable<String> hashes) =>
+      _deleteSelection(workId, hashes.toSet());
+  Future<int> _deleteSelection(int workId, Set<String>? hashes) async {
     while (_clearOperation != null) {
       await _clearOperation;
     }
-    return _deletingWorks[workId] ??= _deleteWorkFiles(workId).whenComplete(() {
-      _deletingWorks.remove(workId);
-      notifyListeners();
-    });
+    while (_deletingWorks.containsKey(workId)) {
+      await _deletingWorks[workId];
+    }
+    return _deletingWorks[workId] = _deleteWorkFiles(workId, hashes)
+        .whenComplete(() {
+          _deletingWorks.remove(workId);
+          notifyListeners();
+        });
   }
 
-  Future<int> _deleteWorkFiles(int workId) async {
+  Future<int> _deleteWorkFiles(int workId, Set<String>? hashes) async {
+    bool include(String hash) => hashes == null || hashes.contains(hash);
     if (readQueue != null) await initialize();
-    final finished = _current?.workId == workId ? _currentFinished?.future : null;
-    final failures = await _cancelAndClean(tasksOf(workId), finished);
-    return failures + await _deleteFiles(await _library.downloadsFor(workId));
+    final finished = _current?.workId == workId && include(_current!.hash)
+        ? _currentFinished?.future
+        : null;
+    final failures = await _cancelAndClean(
+      tasksOf(workId).where((t) => include(t.hash)).toList(),
+      finished,
+    );
+    return failures +
+        await _deleteFiles(
+          (await _library.downloadsFor(workId))
+              .where((r) => include(r.hash))
+              .toList(),
+        );
   }
 
   Future<int> _cancelAndClean(
@@ -521,7 +543,8 @@ class DownloadState extends ChangeNotifier {
     var failures = 0;
     final deletedIds = <int>[];
     for (final row in rows) {
-      if (await _tryDelete(File(row.filePath))) {
+      if (row.filePath != currentPath?.call() &&
+          await _tryDelete(File(row.filePath))) {
         if (row.id case final id?) deletedIds.add(id);
       } else {
         failures++;
