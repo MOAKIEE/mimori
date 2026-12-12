@@ -81,6 +81,31 @@ Future<void> until(bool Function() predicate) async {
 }
 
 void main() {
+  test('append in reverse order, deduplicate and protect playback', () async {
+    final dir = await Directory.systemTemp.createTemp('mimori-batch-');
+    addTearDown(() => dir.delete(recursive: true));
+    final library = DownloadLibrary();
+    String? current;
+    final state = DownloadState(library, workDirectory: (_) async => dir,
+      currentPath: () => current,
+      downloadFile: ({required url, required savePath, cancelToken, onProgress}) async {
+        await File(savePath).writeAsBytes([1,2,3]);
+      });
+    addTearDown(state.dispose);
+    final work = Work.fromJson({'id': 20});
+    await state.enqueueWork(work, tracks(), selected: {'b'});
+    final next = await state.enqueueWork(work, tracks(), selected: {'a','b'});
+    expect(next.queued, 1);
+    await until(() => library.rows.length == 2);
+    expect(library.rows.map((r) => r.trackIndex), [1,0]);
+    current = library.rows.first.filePath;
+    expect(await state.deleteWorkTrackHashes(20, ['a']), 0);
+    expect(library.rows.single.hash, 'b');
+    expect(await state.deleteWorkFiles(20), 1);
+    expect(await File(current).exists(), isTrue);
+    current = null;
+    expect(await state.deleteWorkFiles(20), 0);
+  });
   test(
     'restored queue waits for Wi-Fi and preserves manually paused tasks',
     () async {

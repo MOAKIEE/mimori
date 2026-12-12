@@ -927,8 +927,8 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
                 error: _trackError,
                 nodes: _tracks,
                 flat: _flatTracks,
-                currentTitle: context.select<PlayerState, String?>(
-                  (p) => p.currentItem?.title,
+                currentHash: context.select<PlayerState, String?>(
+                  (p) => p.currentItem?.hash,
                 ),
                 onRetry: _loadTracks,
                 onPlayIndex: _playOne,
@@ -1553,14 +1553,14 @@ class _TrackList extends StatelessWidget {
     required this.onRetry,
     required this.onPlayIndex,
     required this.onDownloadAll,
-    this.currentTitle,
+    this.currentHash,
   });
 
   final bool loading;
   final String? error;
   final List<TrackNode> nodes;
   final List<AudioTrack> flat;
-  final String? currentTitle;
+  final String? currentHash;
   final VoidCallback onRetry;
   final void Function(int index) onPlayIndex;
   final VoidCallback onDownloadAll;
@@ -1599,7 +1599,7 @@ class _TrackList extends StatelessWidget {
         if (node.isAudio) {
           index++;
           final i = index;
-          final isCurrent = currentTitle != null && currentTitle == node.title;
+          final isCurrent = currentHash != null && currentHash == node.hash;
           rows.add(
             _TrackRow(
               title: Fmt.stripExt(node.title),

@@ -136,6 +136,9 @@ class SmartPlaybackSelector {
         reasons.add(se.name);
       }
     }
+    if (pool.any((f) => f.content == FolderContent.main)) {
+      pool.removeWhere((f) => f.content != FolderContent.main);
+    }
     final priority = [
       if (lowQuality) ...['mp3', 'm4a'],
       ...formats,
