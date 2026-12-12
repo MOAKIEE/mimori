@@ -303,6 +303,7 @@ class PlayerState extends ChangeNotifier {
 
   Future<void> setStopAfterTrack(bool enabled) async {
     clearSleepTimer();
+    if (enabled) _rememberSleepStart();
     _stopAfterTrack = enabled;
     if (hasQueue) await _reloadPlaybackMode();
     notifyListeners();
@@ -1258,6 +1259,34 @@ class PlayerState extends ChangeNotifier {
   // 定时关闭
   // ---------------------------------------------------------------------------
 
+  void _rememberSleepStart() {
+    final item = currentItem;
+    if (item == null || item.hash == null) return;
+    _settings.prefs.sleepStart = [
+      item.workId.toString(),
+      item.hash!,
+      _player.position.inMilliseconds.toString(),
+    ];
+  }
+
+  ({int index, Duration position})? get sleepStart {
+    final point = _settings.prefs.sleepStart;
+    if (point == null || point.length != 3) return null;
+    final index = _queue.indexWhere(
+      (i) => i.workId.toString() == point.first && i.hash == point[1],
+    );
+    final ms = int.tryParse(point.last);
+    if (index < 0 || ms == null || ms < 0) return null;
+    return (index: index, position: Duration(milliseconds: ms));
+  }
+
+  Future<void> returnToSleepStart() async {
+    final point = sleepStart;
+    if (point == null) return;
+    if (point.index != currentIndex) await seekToIndex(point.index);
+    if (currentIndex == point.index) await seek(point.position);
+  }
+
   void setSleepTimer(int minutes, {bool fade = true}) {
     _sleepTimer?.cancel();
     _sleepTimer = null;
@@ -1275,6 +1304,7 @@ class PlayerState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _rememberSleepStart();
     _sleepDeadline = _now().add(Duration(minutes: minutes));
     _sleepTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
       final remaining = sleepRemaining;

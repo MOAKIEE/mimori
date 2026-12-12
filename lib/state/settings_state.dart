@@ -58,8 +58,11 @@ class SettingsState extends ChangeNotifier {
     notifyListeners();
   }
 
-  ThemeData themeFor(Brightness brightness) =>
-      AppTheme.build(brightness: brightness, seed: effectiveAccent);
+  ThemeData themeFor(Brightness brightness) => AppTheme.build(
+    brightness: brightness,
+    seed: effectiveAccent,
+    pureBlack: pureBlackDark,
+  );
 
   // --- 语言 ---
   Locale? get locale => _prefs.locale;
@@ -164,6 +167,12 @@ class SettingsState extends ChangeNotifier {
   bool get bilingualSubtitles => _prefs.bilingualSubtitles;
   set bilingualSubtitles(bool v) {
     _prefs.bilingualSubtitles = v;
+    notifyListeners();
+  }
+
+  bool get pureBlackDark => _prefs.pureBlackDark;
+  set pureBlackDark(bool v) {
+    _prefs.pureBlackDark = v;
     notifyListeners();
   }
 

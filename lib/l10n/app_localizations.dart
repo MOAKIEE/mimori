@@ -56,6 +56,8 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'sleepStart': '回到上次定时起点',
+  'oled': '深色模式使用纯黑背景',
   'preferredLanguage': '优先语言匹配',
   'chapterNumber': '章节号匹配',
   'groupStem': '跨目录文件名匹配',
@@ -447,6 +449,8 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'sleepStart': '前回のタイマー開始位置に戻る',
+  'oled': 'ダークモードで黒背景を使用',
   'preferredLanguage': '優先言語の一致',
   'chapterNumber': 'チャプター番号の一致',
   'groupStem': '別フォルダの同名ファイル',
@@ -841,6 +845,8 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'sleepStart': 'Return to timer start',
+  'oled': 'Pure black in dark mode',
   'preferredLanguage': 'Preferred language',
   'chapterNumber': 'Matching chapter number',
   'groupStem': 'Matching filename across folders',

@@ -1015,6 +1015,11 @@ class _AppearanceSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
+            SwitchListTile(
+              title: Text(l('oled')),
+              value: settings.pureBlackDark,
+              onChanged: (v) => settings.pureBlackDark = v,
+            ),
             _RowLabel(l('settings.accent')),
             Wrap(
               spacing: 12,

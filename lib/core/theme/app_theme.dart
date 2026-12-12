@@ -27,17 +27,27 @@ class AppTheme {
   static ThemeData build({
     required Brightness brightness,
     required Color seed,
+    bool pureBlack = false,
   }) {
+    final oled = pureBlack && brightness == Brightness.dark;
     final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness)
         .copyWith(
-          surface: brightness == Brightness.dark ? _darkSurface : Colors.white,
+          surface: oled
+              ? Colors.black
+              : brightness == Brightness.dark
+              ? _darkSurface
+              : Colors.white,
           surfaceContainerLowest: brightness == Brightness.dark
               ? const Color(0xFF0E0C14)
               : const Color(0xFFFFFFFF),
-          surfaceContainerLow: brightness == Brightness.dark
+          surfaceContainerLow: oled
+              ? const Color(0xff090909)
+              : brightness == Brightness.dark
               ? const Color(0xFF130F1A)
               : const Color(0xFFFAF9FE),
-          surfaceContainer: brightness == Brightness.dark
+          surfaceContainer: oled
+              ? const Color(0xff101010)
+              : brightness == Brightness.dark
               ? const Color(0xFF1A1622)
               : const Color(0xFFF2F0F9),
           surfaceContainerHigh: brightness == Brightness.dark
@@ -55,7 +65,9 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: brightness == Brightness.dark
+      scaffoldBackgroundColor: oled
+          ? Colors.black
+          : brightness == Brightness.dark
           ? _darkBg
           : _lightBg,
       splashFactory: InkSparkle.splashFactory,

@@ -105,7 +105,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             filter: ImageFilter.blur(sigmaX: 42, sigmaY: 42),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: scheme.surface.withValues(alpha: 0.86),
+                color: scheme.surface.withValues(
+                  alpha: scheme.surface == Colors.black ? 0.97 : 0.86,
+                ),
               ),
             ),
           ),
@@ -687,6 +689,18 @@ class _BottomActions extends StatelessWidget {
                       style: Theme.of(sheetContext).textTheme.titleMedium,
                     ),
                   ),
+                  if (player.sleepStart case final point?)
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      title: Text(l('sleepStart')),
+                      subtitle: Text(
+                        '${player.queue[point.index].title} · ${Fmt.position(point.position)}',
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        player.returnToSleepStart();
+                      },
+                    ),
                   ListTile(
                     leading: const Icon(Icons.timer_off_outlined),
                     title: Text(l('player.sleepOff')),

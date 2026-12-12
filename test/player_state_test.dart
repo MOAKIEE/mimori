@@ -269,7 +269,10 @@ void main() {
         audioPlayer: audio,
         now: () => now,
       );
+      await player.playLocalFiles(Work.fromJson({'id': 3}), {'a': '/a.mp3'});
+      audio.position = const Duration(seconds: 12);
       player.setSleepTimer(1);
+      audio.position = const Duration(seconds: 40);
       now = now.add(const Duration(seconds: 45));
       await tester.pump(const Duration(seconds: 1));
       expect(audio.volume, closeTo(0.5, 0.01));
@@ -278,6 +281,9 @@ void main() {
       expect(audio.playing, isFalse);
       expect(player.sleepDeadline, isNull);
       expect(audio.volume, 1);
+      expect(audio.position, const Duration(seconds: 40));
+      await player.returnToSleepStart();
+      expect(audio.position, const Duration(seconds: 12));
       player.dispose();
       settings.dispose();
     },

@@ -222,6 +222,8 @@ class AppPrefs {
   set secureScreen(bool v) => _sp.setBool('secureScreen', v);
   bool get bilingualSubtitles => _sp.getBool('bilingualSubtitles') ?? false;
   set bilingualSubtitles(bool v) => _sp.setBool('bilingualSubtitles', v);
+  bool get pureBlackDark => _sp.getBool('pureBlackDark') ?? false;
+  set pureBlackDark(bool v) => _sp.setBool('pureBlackDark', v);
   bool get preferLowQuality => _sp.getBool(_kLowQuality) ?? false;
 
   set preferLowQuality(bool v) => _sp.setBool(_kLowQuality, v);
@@ -236,6 +238,9 @@ class AppPrefs {
   set streamCacheEnabled(bool v) => _sp.setBool(_kStreamCache, v);
 
   /// 上次使用的定时关闭分钟数，0 表示未启用。
+  List<String>? get sleepStart => _sp.getStringList('player.sleepStart');
+  set sleepStart(List<String> point) =>
+      _sp.setStringList('player.sleepStart', point);
   int get sleepMinutes => _sp.getInt(_kSleepMinutes) ?? 0;
 
   set sleepMinutes(int v) => _sp.setInt(_kSleepMinutes, v);
