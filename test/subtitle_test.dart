@@ -1,7 +1,23 @@
+import 'package:mimori/core/utils/subtitle_decoder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mimori/core/models/subtitle.dart';
 
 void main() {
+  test('BOMs, broken UTF-16 and cue limit', () async {
+    for (final b in [
+      [239, 187, 191, 228, 184, 173],
+      [255, 254, 45, 78],
+      [254, 255, 78, 45],
+    ]) {
+      expect((await SubtitleDecoder.candidates(b)).values.single, '中');
+    }
+    await expectLater(
+      SubtitleDecoder.candidates([255, 254, 1]),
+      throwsFormatException,
+    );
+    expect(Subtitles.parse('[00:01]x\n' * 20001), hasLength(20000));
+  });
+
   test('SRT multi-line captions respect gaps and signed user offset', () {
     final cues = Subtitles.parse(
       '1\r\n00:00:01,200 --> 00:00:03,400\r\nHello\r\nworld\r\n\r\n2\r\n00:00:05,000 --> 00:00:06,000\r\n<i>Bye</i>',

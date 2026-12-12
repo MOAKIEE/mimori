@@ -11,6 +11,7 @@ class Subtitles {
         .replaceAll('\uFEFF', '')
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n');
+    const limit = 20000;
     final cues = <SubtitleCue>[];
     if (text.contains('-->')) {
       for (final block in text.split(RegExp(r'\n\s*\n'))) {
@@ -25,6 +26,7 @@ class Subtitles {
         final caption = _plain(lines.skip(i + 1).join('\n'));
         if (start != null && end != null && end > start && caption.isNotEmpty) {
           cues.add(SubtitleCue(start, end, caption));
+          if (cues.length == limit) break;
         }
       }
     } else {
@@ -38,8 +40,9 @@ class Subtitles {
           ) ??
           0;
       final stamp = RegExp(r'\[(\d+:\d{2}(?:[.:]\d{1,3})?)\]');
+      lines:
       for (final line in text.split('\n')) {
-        final matches = stamp.allMatches(line).toList();
+        final matches = stamp.allMatches(line).take(limit).toList();
         if (matches.isEmpty) continue;
         final caption = _plain(line.substring(matches.last.end));
         // Empty timed lines deliberately clear the previous caption.
@@ -54,6 +57,7 @@ class Subtitles {
             cues.add(
               SubtitleCue((start + offset).clamp(0, 1 << 40), 1 << 40, caption),
             );
+            if (cues.length == limit) break lines;
           }
         }
       }

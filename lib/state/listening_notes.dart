@@ -111,7 +111,8 @@ class ListeningNotes extends ChangeNotifier {
   final Map<int, Future<WorkTrackIndex>> _inFlightIndex = {};
 
   String? get key => _key;
-  bool get loading => bookmarksLoading || subtitleStatus == SubtitleStatus.loading;
+  bool get loading =>
+      bookmarksLoading || subtitleStatus == SubtitleStatus.loading;
   String? get error => bookmarkError ?? subtitleError;
 
   static String trackKey(PlayItem item) =>
@@ -724,11 +725,14 @@ class ListeningNotes extends ChangeNotifier {
     }
   }
 
-  Future<void> selectWorkSubtitle(SubtitleAttachment attachment) async {
+  Future<void> selectWorkSubtitle(
+    SubtitleAttachment attachment, {
+    String? decoded,
+  }) async {
     final itemKey = _key;
     if (itemKey == null) return;
     final generation = ++_subtitleGeneration;
-    final source = await _api.fetchSubtitle(attachment.node);
+    final source = decoded ?? await _api.fetchSubtitle(attachment.node);
     if (!_isSubtitleCurrent(itemKey, generation)) return;
     final parsed = Subtitles.parse(source);
     if (!_isSubtitleCurrent(itemKey, generation)) return;

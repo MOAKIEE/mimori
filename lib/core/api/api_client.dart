@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
+
+import '../utils/subtitle_decoder.dart';
 
 import 'package:dio/dio.dart';
 
@@ -519,9 +520,7 @@ class ApiClient {
     var nextPage = 1;
     var remaining = maxPages;
     while (true) {
-      final batch = remaining == null
-          ? 10
-          : (remaining < 10 ? remaining : 10);
+      final batch = remaining == null ? 10 : (remaining < 10 ? remaining : 10);
       final scan = await scanMyListeningStatusFromReviews(
         workId,
         userId: userId,
@@ -705,7 +704,10 @@ class ApiClient {
       return (url: node.mediaStreamUrl!, lowQuality: false);
     }
     if (preferLowQuality && (node.hash ?? '').isNotEmpty) {
-      return (url: mediaStreamUrl(node.hash!, lowQuality: true), lowQuality: true);
+      return (
+        url: mediaStreamUrl(node.hash!, lowQuality: true),
+        lowQuality: true,
+      );
     }
     if ((node.hash ?? '').isNotEmpty && hasToken) {
       return (url: mediaStreamUrl(node.hash!), lowQuality: false);
@@ -722,7 +724,9 @@ class ApiClient {
   }
 
   /// 网站上的作品页面地址。
-  Future<String> fetchSubtitle(TrackNode node) async {
+  Future<String> fetchSubtitle(TrackNode node) async =>
+      SubtitleDecoder.preferred(await subtitleOptions(node));
+  Future<Map<String, String>> subtitleOptions(TrackNode node) async {
     final url = resolveDownloadUrl(node);
     if (url == null) throw ApiException('无法获取字幕地址');
     final response = await _dio.get<ResponseBody>(
@@ -737,7 +741,7 @@ class ApiClient {
       bytes.addAll(chunk);
       if (bytes.length > 2 * 1024 * 1024) throw ApiException('字幕超过 2 MB');
     }
-    return utf8.decode(bytes);
+    return SubtitleDecoder.candidates(bytes);
   }
 
   /// 网站上的作品页面地址。

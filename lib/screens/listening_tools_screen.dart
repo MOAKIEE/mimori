@@ -1,4 +1,5 @@
-import 'dart:convert';
+import '../core/utils/subtitle_decoder.dart';
+import '../core/api/api_client.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -53,13 +54,34 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
       await action();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<String?> _chooseEncoding(Map<String, String> options) async {
+    if (!mounted) return null;
+    if (options.length == 1) return options.values.first;
+    return showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        children: [
+          for (final e in options.entries)
+            ListTile(
+              title: Text(e.key),
+              subtitle: Text(
+                e.value.substring(0, e.value.length.clamp(0, 500)),
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => Navigator.pop(c, e.value),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _importLocal(ListeningNotes notes) async {
@@ -73,7 +95,10 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
     if ((await file.length() ?? 0) > 2 * 1024 * 1024) {
       throw FormatException(tooLargeMsg);
     }
-    final source = utf8.decode(await file.readAsBytes());
+    final source = await _chooseEncoding(
+      await SubtitleDecoder.candidates(await file.readAsBytes()),
+    );
+    if (source == null) return;
     if (key != notes.key) return;
     await notes.importSubtitle(
       file.name,
@@ -129,7 +154,12 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
       },
     );
     if (selected == null || key != notes.key) return;
-    await notes.selectWorkSubtitle(selected);
+    final text = await _chooseEncoding(
+      await ApiClient.instance.subtitleOptions(selected.node),
+    );
+    if (text != null && key == notes.key) {
+      await notes.selectWorkSubtitle(selected, decoded: text);
+    }
   }
 
   Future<void> _bookmark(
@@ -423,7 +453,10 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
                           onPressed: _busy
                               ? null
                               : () => _run(notes.restoreAutoSubtitle),
-                          icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                          icon: const Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 18,
+                          ),
                           label: Text(l('notes.restoreAuto')),
                         ),
                       if (canRetry)
@@ -499,9 +532,8 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
                   const SizedBox(height: 4),
                   Text(
                     l('notes.offsetHint'),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -509,7 +541,9 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
           ),
         AppGroupCard(
           child: ExpansionTile(
-            key: ValueKey('replace-${widget.expandReplace}-${notes.cues.isEmpty}'),
+            key: ValueKey(
+              'replace-${widget.expandReplace}-${notes.cues.isEmpty}',
+            ),
             initiallyExpanded: widget.expandReplace || notes.cues.isEmpty,
             shape: const Border(),
             collapsedShape: const Border(),
@@ -544,9 +578,8 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
               const SizedBox(height: 10),
               Text(
                 l('notes.subtitleHint'),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -575,9 +608,8 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Text(
             notes.bookmarkError!,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: Theme.of(context).colorScheme.error),
           ),
         ),
       Expanded(
