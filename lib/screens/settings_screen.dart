@@ -1,3 +1,5 @@
+import 'diagnostics_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -294,6 +296,16 @@ class SettingsScreen extends StatelessWidget {
           _GroupCard(
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: Text(l('diagnostics')),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DiagnosticsScreen(version),
+                    ),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.system_update_rounded),
                   title: Text(l('settings.checkUpdate')),

@@ -1,3 +1,5 @@
+import 'package:mimori/core/logging/diagnostic_logger.dart';
+
 import 'dart:typed_data' show Endian;
 import 'dart:convert';
 
@@ -32,6 +34,7 @@ class SubtitleDecoder {
               data[2] == 191) {
         rethrow;
       }
+      DiagnosticLogger.instance.log(DiagnosticEvent.subtitleEncoding);
       final options = await channel.invokeMapMethod<String, String>(
         'decode',
         data,

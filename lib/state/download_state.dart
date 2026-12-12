@@ -1,3 +1,5 @@
+import 'package:mimori/core/logging/diagnostic_logger.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -178,6 +180,7 @@ class DownloadState extends ChangeNotifier {
               !_wifiOnly || result.contains(ConnectivityResult.wifi);
           if (!_networkAllowed && _current?.status == DownloadStatus.running) {
             _current!.status = DownloadStatus.queued;
+            DiagnosticLogger.instance.log(DiagnosticEvent.downloadWifi);
             _cancelToken?.cancel('wifi');
           } else if (_networkAllowed) {
             unawaited(_pump());
@@ -194,6 +197,7 @@ class DownloadState extends ChangeNotifier {
         !value || (await _checkNetwork()).contains(ConnectivityResult.wifi);
     if (!_networkAllowed && _current?.status == DownloadStatus.running) {
       _current!.status = DownloadStatus.queued;
+      DiagnosticLogger.instance.log(DiagnosticEvent.downloadWifi);
       _cancelToken?.cancel('wifi');
     }
     await _persistQueue();
@@ -395,6 +399,10 @@ class DownloadState extends ChangeNotifier {
           task.status = DownloadStatus.cancelled;
         }
       } else {
+        DiagnosticLogger.instance.log(
+          DiagnosticEvent.downloadFailed,
+          error: true,
+        );
         task
           ..status = DownloadStatus.failed
           ..error = e is ApiException ? e.message : '$e';

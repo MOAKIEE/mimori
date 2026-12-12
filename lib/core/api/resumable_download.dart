@@ -1,3 +1,5 @@
+import 'package:mimori/core/logging/diagnostic_logger.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -50,7 +52,11 @@ class ResumableDownload {
       await response.data?.stream.drain<void>();
       throw FormatException('下载请求失败（HTTP ${response.statusCode}）');
     }
-    if (response.statusCode == 200) offset = 0;
+    if (response.statusCode == 200) {
+      if (offset > 0)
+        DiagnosticLogger.instance.log(DiagnosticEvent.downloadRestart);
+      offset = 0;
+    }
     final range = response.headers.value('content-range');
     final match = range == null
         ? null

@@ -1,3 +1,4 @@
+import 'package:mimori/core/logging/diagnostic_logger.dart';
 // 命名参数无法使用私有初始化形参（`this._settings`），此处显式赋值。
 // ignore_for_file: prefer_initializing_formals
 
@@ -416,6 +417,7 @@ class PlayerState extends ChangeNotifier {
     );
     _subscriptions.add(
       _player.errorStream.listen((e) {
+        DiagnosticLogger.instance.log(DiagnosticEvent.playerError, error: true);
         _error = '播放失败：${e.message ?? e.code}';
         notifyListeners();
       }),
@@ -1295,6 +1297,7 @@ class PlayerState extends ChangeNotifier {
 
   /// 账号令牌或缓存账号身份变更后撤下旧媒体源，并用当前身份重新配置音频引擎。
   Future<void> refreshTokens() async {
+    DiagnosticLogger.instance.log(DiagnosticEvent.playerRefresh);
     if (_disposed) return;
     while (!_disposed) {
       final token = _api.token ?? '';

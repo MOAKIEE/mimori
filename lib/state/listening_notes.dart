@@ -1,3 +1,4 @@
+import 'package:mimori/core/logging/diagnostic_logger.dart';
 // 命名参数无法使用私有初始化形参（`this._settings`），此处显式赋值。
 // ignore_for_file: prefer_initializing_formals
 
@@ -350,6 +351,7 @@ class ListeningNotes extends ChangeNotifier {
       savedOffsets = _parseSavedOffsets(values[2]);
     } catch (e) {
       if (!_isSubtitleCurrent(itemKey, generation)) return;
+      DiagnosticLogger.instance.log(DiagnosticEvent.subtitleError, error: true);
       _clearSubtitleFields(SubtitleStatus.parseError);
       subtitleError = '$e';
       _notify();
@@ -379,6 +381,10 @@ class ListeningNotes extends ChangeNotifier {
         _notify();
       } catch (e) {
         if (!_isSubtitleCurrent(itemKey, generation)) return;
+        DiagnosticLogger.instance.log(
+          DiagnosticEvent.subtitleError,
+          error: true,
+        );
         _clearSubtitleFields(SubtitleStatus.parseError);
         subtitleName = name;
         subtitleSource = SubtitleSource.manual;
@@ -457,12 +463,14 @@ class ListeningNotes extends ChangeNotifier {
 
     switch (matchResult.outcome) {
       case SubtitleMatchOutcome.noMatch:
+        DiagnosticLogger.instance.log(DiagnosticEvent.subtitleMissing);
         if (!_isSubtitleCurrent(itemKey, generation)) return;
         _clearSubtitleFields(SubtitleStatus.empty);
         _notify();
         return;
 
       case SubtitleMatchOutcome.ambiguous:
+        DiagnosticLogger.instance.log(DiagnosticEvent.subtitleAmbiguous);
         if (!_isSubtitleCurrent(itemKey, generation)) return;
         _clearSubtitleFields(SubtitleStatus.ambiguous);
         ambiguousCandidates = matchResult.candidates;
@@ -470,6 +478,7 @@ class ListeningNotes extends ChangeNotifier {
         return;
 
       case SubtitleMatchOutcome.matched:
+        DiagnosticLogger.instance.log(DiagnosticEvent.subtitleMatched);
         final attachment = matchResult.attachment!;
 
         // Already loaded with the same attachment: update language metadata if needed without re-downloading.
@@ -528,6 +537,10 @@ class ListeningNotes extends ChangeNotifier {
           source = await _api.fetchSubtitle(attachment.node);
         } on FormatException catch (e) {
           if (!_isSubtitleCurrent(itemKey, generation)) return;
+          DiagnosticLogger.instance.log(
+            DiagnosticEvent.subtitleError,
+            error: true,
+          );
           _clearSubtitleFields(SubtitleStatus.parseError);
           subtitleName = attachment.title;
           subtitleError = '$e';
@@ -536,6 +549,10 @@ class ListeningNotes extends ChangeNotifier {
         } catch (e) {
           if (!_isSubtitleCurrent(itemKey, generation)) return;
           if (e is ApiException && e.message.contains('2 MB')) {
+            DiagnosticLogger.instance.log(
+              DiagnosticEvent.subtitleError,
+              error: true,
+            );
             _clearSubtitleFields(SubtitleStatus.parseError);
             subtitleName = attachment.title;
             subtitleError = e.message;
@@ -566,6 +583,10 @@ class ListeningNotes extends ChangeNotifier {
         } catch (e) {
           if (!_isSubtitleCurrent(itemKey, generation)) return;
           // Do not cache corrupt or unparseable subtitle files.
+          DiagnosticLogger.instance.log(
+            DiagnosticEvent.subtitleError,
+            error: true,
+          );
           _clearSubtitleFields(SubtitleStatus.parseError);
           subtitleName = attachment.title;
           subtitleError = '$e';

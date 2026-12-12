@@ -1,3 +1,5 @@
+import 'package:mimori/core/logging/diagnostic_logger.dart';
+
 import 'dart:async';
 
 import '../utils/subtitle_decoder.dart';
@@ -151,10 +153,17 @@ class ApiClient {
         );
         return _unwrap(res);
       } on DioException catch (e) {
+        DiagnosticLogger.instance.log(
+          DiagnosticEvent.networkFailure,
+          route: index,
+          status: e.response?.statusCode,
+          error: true,
+        );
         lastError = e;
         if ((method == 'GET' || method == 'HEAD') &&
             _isRetryable(e) &&
             attempt < maxAttempts - 1) {
+          DiagnosticLogger.instance.log(DiagnosticEvent.networkSwitch);
           continue; // 换下一条线路
         }
         throw _mapDioError(e);

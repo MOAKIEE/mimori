@@ -1,3 +1,4 @@
+import 'package:mimori/core/logging/diagnostic_logger.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -206,8 +207,9 @@ class StreamAudioCache extends ChangeNotifier {
       final entry = await _readValidEntry(dir, key.id);
       if (entry == null) return null;
       await _touchMeta(entry);
-      return entry.file;
-    } catch (_) {
+      DiagnosticLogger.instance.log(DiagnosticEvent.cacheHit);
+return entry.file;
+    } catch (_) {DiagnosticLogger.instance.log(DiagnosticEvent.cacheFallback);
       return null;
     }
   }

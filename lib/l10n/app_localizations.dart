@@ -56,6 +56,8 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'onlyErrors': '仅错误',
+  'diagnostics': '诊断日志',
   'secureHint': '同时禁止应用内截屏和录屏',
   'secure': '隐藏最近任务预览',
   'listening': '正在收听',
@@ -431,6 +433,8 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'onlyErrors': 'エラーのみ',
+  'diagnostics': '診断ログ',
   'secureHint': 'スクリーンショットと画面録画も無効になります',
   'secure': '履歴のプレビューを隠す',
   'listening': '再生中',
@@ -809,6 +813,8 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'onlyErrors': 'Errors only',
+  'diagnostics': 'Diagnostics',
   'secureHint': 'Also blocks screenshots and screen recording',
   'secure': 'Hide recent app preview',
   'listening': 'Listening',
