@@ -1,3 +1,5 @@
+import 'route_health.dart';
+
 import 'package:mimori/core/logging/diagnostic_logger.dart';
 
 import 'dart:async';
@@ -89,6 +91,37 @@ class ApiClient {
     ),
   );
 
+  final health = RouteHealthTracker(baseUrls.length);
+  int _lastSuccess = 0;
+  Future<void> probeRoutes() async {
+    final probe = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 5),
+        receiveTimeout: const Duration(seconds: 5),
+      ),
+    );
+    try {
+      await Future.wait(
+        List.generate(baseUrls.length, (i) async {
+          final watch = Stopwatch()..start();
+          final ticket = health.begin();
+          try {
+            await probe
+                .get('${baseUrls[i]}/api/health')
+                .timeout(const Duration(seconds: 5));
+            health.success(i, ticket, watch.elapsedMilliseconds);
+          } on DioException catch (e) {
+            if (_isRetryable(e)) health.fail(i, ticket, e.type.name);
+          } on TimeoutException {
+            health.fail(i, ticket, 'timeout');
+          }
+        }),
+      );
+    } finally {
+      probe.close(force: true);
+    }
+  }
+
   int _baseIndex = 0;
 
   /// 用户在设置里指定的线路；`null` 表示自动选择。
@@ -111,7 +144,8 @@ class ApiClient {
   bool get hasToken => (token ?? '').isNotEmpty;
 
   /// 当前生效的线路地址。
-  String get baseUrl => baseUrls[_baseIndex % baseUrls.length];
+  String get baseUrl =>
+      baseUrls[(preferredIndex ?? _baseIndex) % baseUrls.length];
 
   String get baseUrlHost => Uri.parse(baseUrl).host;
 
@@ -129,11 +163,15 @@ class ApiClient {
     String? sessionToken,
   }) async {
     Object? lastError;
-    final startIndex = preferredIndex ?? _baseIndex;
-
-    for (var attempt = 0; attempt < maxAttempts; attempt++) {
-      final index = (startIndex + attempt) % baseUrls.length;
-      _baseIndex = index;
+    final fixed = preferredIndex;
+    final routes = fixed == null
+        ? health.order(_baseIndex).take(maxAttempts).toList()
+        : [fixed % baseUrls.length];
+    final request = health.begin();
+    for (var attempt = 0; attempt < routes.length; attempt++) {
+      final ticket = health.begin();
+      final watch = Stopwatch()..start();
+      final index = routes[attempt];
       final url = '${baseUrls[index]}$path';
       final t = sessionToken ?? token;
       try {
@@ -151,10 +189,21 @@ class ApiClient {
             responseType: ResponseType.json,
           ),
         );
-        return _unwrap(res);
+        final data = _unwrap(res);
+        if (health.success(index, ticket, watch.elapsedMilliseconds) &&
+            request > _lastSuccess &&
+            fixed == null &&
+            preferredIndex == null) {
+          _lastSuccess = request;
+          _baseIndex = index;
+        }
+        return data;
       } on DioException catch (e) {
+        if (e.type == DioExceptionType.cancel) throw _mapDioError(e);
+        if (_isRetryable(e)) health.fail(index, ticket, e.type.name);
         DiagnosticLogger.instance.log(
           DiagnosticEvent.networkFailure,
+          elapsedMs: watch.elapsedMilliseconds,
           route: index,
           status: e.response?.statusCode,
           error: true,
@@ -162,7 +211,7 @@ class ApiClient {
         lastError = e;
         if ((method == 'GET' || method == 'HEAD') &&
             _isRetryable(e) &&
-            attempt < maxAttempts - 1) {
+            attempt < routes.length - 1) {
           DiagnosticLogger.instance.log(DiagnosticEvent.networkSwitch);
           continue; // 换下一条线路
         }
@@ -173,6 +222,8 @@ class ApiClient {
   }
 
   bool _isRetryable(DioException e) {
+    if (e.response?.statusCode case final code?)
+      return code >= 500 && code < 600;
     switch (e.type) {
       case DioExceptionType.connectionError:
       case DioExceptionType.connectionTimeout:
@@ -203,6 +254,13 @@ class ApiClient {
   ApiException _mapDioError(DioException e) {
     final rawError = _responseError(e.response?.data);
     final code = e.response?.statusCode;
+    if (code == 429) {
+      final retry = e.response?.headers.value('retry-after');
+      return ApiException(
+        retry == null ? '请求过于频繁，请稍后再试。' : '请求过于频繁，请稍后再试（Retry-After: $retry）。',
+        statusCode: 429,
+      );
+    }
     final timeout =
         e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.sendTimeout ||

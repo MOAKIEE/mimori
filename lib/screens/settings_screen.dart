@@ -558,6 +558,7 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.autoSelectLine,
                   onChanged: (v) => settings.autoSelectLine = v,
                 ),
+                const _RouteProbe(),
                 if (!settings.autoSelectLine) ...[
                   const Divider(height: 1),
                   for (var i = 0; i < ApiClient.baseUrls.length; i++)
@@ -1109,6 +1110,52 @@ class _Swatch extends StatelessWidget {
             ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
             : null,
       ),
+    );
+  }
+}
+
+class _RouteProbe extends StatefulWidget {
+  const _RouteProbe();
+  @override
+  State<_RouteProbe> createState() => _RouteProbeState();
+}
+
+class _RouteProbeState extends State<_RouteProbe> {
+  bool busy = false;
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final api = ApiClient.instance;
+    final h = api.health;
+    return Column(
+      children: [
+        Wrap(
+          children: [
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setState(() => busy = true);
+                      try {
+                        await api.probeRoutes();
+                      } finally {
+                        if (mounted) setState(() => busy = false);
+                      }
+                    },
+              child: Text(l(busy ? 'common.loading' : 'testRoutes')),
+            ),
+            TextButton(
+              onPressed: busy ? null : () => setState(h.reset),
+              child: Text(l('resetRoutes')),
+            ),
+          ],
+        ),
+        for (int i = 0; i < ApiClient.baseUrls.length; i++)
+          if (h.errors.containsKey(i) || h.latencyMs.containsKey(i))
+            Text(
+              '${Uri.parse(ApiClient.baseUrls[i]).host} · ${h.errors.containsKey(i) ? l('unreachable') : "${h.latencyMs[i]} ms"}',
+            ),
+      ],
     );
   }
 }

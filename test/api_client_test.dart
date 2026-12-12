@@ -44,6 +44,32 @@ void main() {
     prefs = await AppPrefs.load();
   });
 
+  test('rate limits and permissions never switch routes', () async {
+    for (final code in [401, 403, 429]) {
+      final adapter = TestAdapter((_) => jsonResponse({}, statusCode: code));
+      final api = ApiClient(adapter: adapter);
+      await expectLater(
+        api.ping(),
+        throwsA(
+          isA<ApiException>().having((e) => e.statusCode, 'status', code),
+        ),
+      );
+      expect(adapter.requests, hasLength(1));
+      expect(api.health.errors, isEmpty);
+    }
+  });
+  test('cooldown skips failed routes and opens when all fail', () async {
+    final adapter = TestAdapter((_) => jsonResponse({}, statusCode: 503));
+    final api = ApiClient(adapter: adapter);
+    await expectLater(api.ping(), throwsA(isA<ApiException>()));
+    expect(api.health.order(0), [3]);
+    await expectLater(api.ping(), throwsA(isA<ApiException>()));
+    expect(api.health.order(0), [0, 1, 2, 3]);
+    final earlier = api.health.begin();
+    api.health.success(0, api.health.begin(), 1);
+    api.health.fail(0, earlier, 'timeout');
+    expect(api.health.errors.containsKey(0), isFalse);
+  });
   test('login posts credentials to the public auth endpoint', () async {
     await prefs.saveToken('expired-token');
     final adapter = TestAdapter((request) {

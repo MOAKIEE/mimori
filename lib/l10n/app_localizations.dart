@@ -56,6 +56,9 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'unreachable': '不可达',
+  'resetRoutes': '重置冷却',
+  'testRoutes': '测试线路',
   'tag': '标签',
   'va': '声优',
   'circle': '社团',
@@ -438,6 +441,9 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'unreachable': '接続不可',
+  'resetRoutes': '待機を解除',
+  'testRoutes': '接続テスト',
   'tag': 'タグ',
   'va': '声優',
   'circle': 'サークル',
@@ -823,6 +829,9 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'unreachable': 'Unavailable',
+  'resetRoutes': 'Reset cooldown',
+  'testRoutes': 'Test routes',
   'tag': 'Tag',
   'va': 'Voice actor',
   'circle': 'Circle',
