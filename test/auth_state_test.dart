@@ -1,3 +1,5 @@
+import 'package:mimori/core/storage/secure_token_store.dart';
+
 import 'dart:async';
 
 import 'package:mimori/core/api/api_client.dart';
@@ -53,7 +55,7 @@ void main() {
   late AuthState auth;
   setUp(() async {
     SharedPreferences.setMockInitialValues({'auth.token': 'saved-token'});
-    prefs = await AppPrefs.load();
+    prefs = await AppPrefs.load(store: MemoryStore());
     api = SessionApi();
     auth = AuthState(prefs, api: api);
   });
@@ -78,6 +80,26 @@ void main() {
     expect(api.playlistCalls, 0);
     expect(api.tagCalls, 0);
   });
+  test(
+    'migration retries, prefers secure token and clears both on logout',
+    () async {
+      SharedPreferences.setMockInitialValues({'auth.token':'saved-token'});
+      final store = MemoryStore()..fail = true;
+      final sp = await SharedPreferences.getInstance();
+      await AppPrefs.load(store: store);
+      expect(sp.getString('auth.token'), 'saved-token');
+      store.fail = false;
+      await AppPrefs.load(store: store);
+      expect(store.value, 'saved-token');
+      expect(sp.containsKey('auth.token'), isFalse);
+      await sp.setString('auth.token', 'stale');
+      final migrated = await AppPrefs.load(store: store);
+      expect(migrated.token, 'saved-token');
+      await migrated.saveToken(null);
+      expect((await AppPrefs.load(store: store)).token, isNull);
+    },
+  );
+
   test('expired token is cleared before any cloud request', () async {
     api.error = ApiException('expired', statusCode: 401);
     await auth.bootstrap();
@@ -94,81 +116,84 @@ void main() {
     expect(api.tagCalls, 0);
   });
 
+  test('anonymous bootstrap with authEnabled clears persisted cache scope and notifies player, while offline startup preserves it', () async {
+    // 1. Offline failure keeps persisted accountScope and does not trigger onTokenChanged.
+    SharedPreferences.setMockInitialValues({
+      'auth.token': 'saved-token',
+      'auth.accountScope': 'uid:A',
+    });
+    final offlinePrefs = await AppPrefs.load(store: MemoryStore());
+    var offlineCallbacks = 0;
+    final offlineApi = SessionApi()..error = ApiException('offline');
+    final offlineAuth = AuthState(
+      offlinePrefs,
+      api: offlineApi,
+      onTokenChanged: () async => offlineCallbacks++,
+    );
+    addTearDown(offlineAuth.dispose);
+
+    await offlineAuth.bootstrap();
+    expect(offlineAuth.cacheAccountScope, 'uid:A');
+    expect(offlinePrefs.accountScope, 'uid:A');
+    expect(offlineCallbacks, 0);
+
+    // 2. Server explicitly returns loggedIn=false with authEnabled=true -> clears uid:A and notifies player.
+    SharedPreferences.setMockInitialValues({
+      'auth.token': 'saved-token',
+      'auth.accountScope': 'uid:A',
+    });
+    final anonPrefs = await AppPrefs.load(store: MemoryStore());
+    var anonCallbacks = 0;
+    final anonApi = SessionApi()
+      ..session = const SessionInfo(
+        user: AppUser.anonymous,
+        authEnabled: true,
+        regEnabled: true,
+      );
+    final anonAuth = AuthState(
+      anonPrefs,
+      api: anonApi,
+      onTokenChanged: () async => anonCallbacks++,
+    );
+    addTearDown(anonAuth.dispose);
+
+    await anonAuth.bootstrap();
+    expect(anonAuth.loggedIn, isFalse);
+    expect(anonAuth.cacheAccountScope, isNull);
+    expect(anonPrefs.accountScope, isNull);
+    expect(anonCallbacks, 1);
+  });
+
   test(
-    'anonymous bootstrap with authEnabled clears persisted cache scope and notifies player, while offline startup preserves it',
+    'rejected session leaves a signed-out user without credentials',
     () async {
-      // 1. Offline failure keeps persisted accountScope and does not trigger onTokenChanged.
-      SharedPreferences.setMockInitialValues({
-        'auth.token': 'saved-token',
-        'auth.accountScope': 'uid:A',
-      });
-      final offlinePrefs = await AppPrefs.load();
-      var offlineCallbacks = 0;
-      final offlineApi = SessionApi()..error = ApiException('offline');
-      final offlineAuth = AuthState(
-        offlinePrefs,
-        api: offlineApi,
-        onTokenChanged: () async => offlineCallbacks++,
-      );
-      addTearDown(offlineAuth.dispose);
-
-      await offlineAuth.bootstrap();
-      expect(offlineAuth.cacheAccountScope, 'uid:A');
-      expect(offlinePrefs.accountScope, 'uid:A');
-      expect(offlineCallbacks, 0);
-
-      // 2. Server explicitly returns loggedIn=false with authEnabled=true -> clears uid:A and notifies player.
-      SharedPreferences.setMockInitialValues({
-        'auth.token': 'saved-token',
-        'auth.accountScope': 'uid:A',
-      });
-      final anonPrefs = await AppPrefs.load();
-      var anonCallbacks = 0;
-      final anonApi = SessionApi()
-        ..session = const SessionInfo(
-          user: AppUser.anonymous,
-          authEnabled: true,
-          regEnabled: true,
-        );
-      final anonAuth = AuthState(
-        anonPrefs,
-        api: anonApi,
-        onTokenChanged: () async => anonCallbacks++,
-      );
-      addTearDown(anonAuth.dispose);
-
-      await anonAuth.bootstrap();
-      expect(anonAuth.loggedIn, isFalse);
-      expect(anonAuth.cacheAccountScope, isNull);
-      expect(anonPrefs.accountScope, isNull);
-      expect(anonCallbacks, 1);
+      await auth.logout();
+      api.error = ApiException('expired', statusCode: 401);
+      expect(await auth.login('new-user', 'password'), isFalse);
+      expect(auth.loggedIn, isFalse);
+      expect(auth.hasToken, isFalse);
+      expect(prefs.token, isNull);
+      expect(auth.lastError, 'expired');
+      expect(auth.busy, isFalse);
+      expect(api.playlistCalls, 0);
     },
   );
 
-  test('rejected session leaves a signed-out user without credentials', () async {
-    await auth.logout();
-    api.error = ApiException('expired', statusCode: 401);
-    expect(await auth.login('new-user', 'password'), isFalse);
-    expect(auth.loggedIn, isFalse);
-    expect(auth.hasToken, isFalse);
-    expect(prefs.token, isNull);
-    expect(auth.lastError, 'expired');
-    expect(auth.busy, isFalse);
-    expect(api.playlistCalls, 0);
-  });
-
-  test('failed account switch preserves the verified account and lists', () async {
-    await auth.bootstrap();
-    await Future<void>.delayed(Duration.zero);
-    api.error = ApiException('offline');
-    expect(await auth.login('new-user', 'password'), isFalse);
-    expect(auth.loggedIn, isTrue);
-    expect(auth.user.name, 'test');
-    expect(prefs.token, 'saved-token');
-    expect(auth.playlists.single.id, 7);
-    expect(api.playlistCalls, 1);
-    expect(auth.lastError, 'offline');
-  });
+  test(
+    'failed account switch preserves the verified account and lists',
+    () async {
+      await auth.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      api.error = ApiException('offline');
+      expect(await auth.login('new-user', 'password'), isFalse);
+      expect(auth.loggedIn, isTrue);
+      expect(auth.user.name, 'test');
+      expect(prefs.token, 'saved-token');
+      expect(auth.playlists.single.id, 7);
+      expect(api.playlistCalls, 1);
+      expect(auth.lastError, 'offline');
+    },
+  );
 
   test('a session without a user cannot confirm a new login', () async {
     await auth.logout();
@@ -178,98 +203,88 @@ void main() {
     expect(prefs.token, isNull);
   });
 
-  test(
-    'late responses from account A never overwrite logged-out or account B state',
-    () async {
-      final switcherApi = _AccountSwitchApi();
-      final switcher = AuthState(prefs, api: switcherApi);
-      addTearDown(switcher.dispose);
+  test('late responses from account A never overwrite logged-out or account B state', () async {
+    final switcherApi = _AccountSwitchApi();
+    final switcher = AuthState(prefs, api: switcherApi);
+    addTearDown(switcher.dispose);
 
-      // 1) A 登录并开始请求私有列表，同时挂起
-      await switcher.login('userA', 'secretA');
-      await Future<void>.delayed(Duration.zero);
-      expect(switcherApi.pendingPlaylists, hasLength(1));
-      final aPlaylistsFuture = switcherApi.pendingPlaylists.removeAt(0);
+    // 1) A 登录并开始请求私有列表，同时挂起
+    await switcher.login('userA', 'secretA');
+    await Future<void>.delayed(Duration.zero);
+    expect(switcherApi.pendingPlaylists, hasLength(1));
+    final aPlaylistsFuture = switcherApi.pendingPlaylists.removeAt(0);
 
-      // 2) 退出后登录 B，并让 B 先返回自己的列表
-      await switcher.logout();
-      expect(switcher.playlists, isEmpty);
-      expect(switcher.playlistsLoaded, isFalse);
+    // 2) 退出后登录 B，并让 B 先返回自己的列表
+    await switcher.logout();
+    expect(switcher.playlists, isEmpty);
+    expect(switcher.playlistsLoaded, isFalse);
 
-      await switcher.login('userB', 'secretB');
-      await Future<void>.delayed(Duration.zero);
-      expect(switcherApi.pendingPlaylists, hasLength(1));
-      final bPlaylistsFuture = switcherApi.pendingPlaylists.removeAt(0);
+    await switcher.login('userB', 'secretB');
+    await Future<void>.delayed(Duration.zero);
+    expect(switcherApi.pendingPlaylists, hasLength(1));
+    final bPlaylistsFuture = switcherApi.pendingPlaylists.removeAt(0);
 
-      bPlaylistsFuture.complete([
-        const Playlist(id: 200, name: 'B private'),
-      ]);
-      await Future<void>.delayed(Duration.zero);
-      expect(switcher.playlists.map((e) => e.id), [200]);
-      expect(switcher.playlistsLoaded, isTrue);
+    bPlaylistsFuture.complete([const Playlist(id: 200, name: 'B private')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(switcher.playlists.map((e) => e.id), [200]);
+    expect(switcher.playlistsLoaded, isTrue);
 
-      // 3) A 的列表响应最后才到达，不应覆盖 B 的列表
-      aPlaylistsFuture.complete([
-        const Playlist(id: 100, name: 'A secret'),
-      ]);
-      await Future<void>.delayed(Duration.zero);
-      expect(switcher.playlists.map((e) => e.id), [200]);
-      expect(switcher.lastError, isNull);
+    // 3) A 的列表响应最后才到达，不应覆盖 B 的列表
+    aPlaylistsFuture.complete([const Playlist(id: 100, name: 'A secret')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(switcher.playlists.map((e) => e.id), [200]);
+    expect(switcher.lastError, isNull);
 
-      // 4) A 的响应在 B 请求仍在途时先到达，不应把 B 的 playlistsLoaded 标为 true
-      await switcher.login('userA', 'secretA');
-      await Future<void>.delayed(Duration.zero);
-      final a2Playlists = switcherApi.pendingPlaylists.removeAt(0);
-      await switcher.login('userB', 'secretB');
-      await Future<void>.delayed(Duration.zero);
-      final b2Playlists = switcherApi.pendingPlaylists.removeAt(0);
+    // 4) A 的响应在 B 请求仍在途时先到达，不应把 B 的 playlistsLoaded 标为 true
+    await switcher.login('userA', 'secretA');
+    await Future<void>.delayed(Duration.zero);
+    final a2Playlists = switcherApi.pendingPlaylists.removeAt(0);
+    await switcher.login('userB', 'secretB');
+    await Future<void>.delayed(Duration.zero);
+    final b2Playlists = switcherApi.pendingPlaylists.removeAt(0);
 
-      a2Playlists.complete([const Playlist(id: 101, name: 'A leaked')]);
-      await Future<void>.delayed(Duration.zero);
-      expect(switcher.playlists, isEmpty);
-      expect(switcher.playlistsLoaded, isFalse);
+    a2Playlists.complete([const Playlist(id: 101, name: 'A leaked')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(switcher.playlists, isEmpty);
+    expect(switcher.playlistsLoaded, isFalse);
 
-      b2Playlists.complete([const Playlist(id: 201, name: 'B fresh')]);
-      await Future<void>.delayed(Duration.zero);
-      expect(switcher.playlists.map((e) => e.id), [201]);
-      expect(switcher.playlistsLoaded, isTrue);
+    b2Playlists.complete([const Playlist(id: 201, name: 'B fresh')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(switcher.playlists.map((e) => e.id), [201]);
+    expect(switcher.playlistsLoaded, isTrue);
 
-      // 5) 退出后旧请求异常迟到也不得覆盖错误标记或加载状态
-      await switcher.login('userA', 'secretA');
-      await Future<void>.delayed(Duration.zero);
-      expect(switcherApi.pendingPlaylists, hasLength(1));
-      final a3Playlists = switcherApi.pendingPlaylists.removeAt(0);
+    // 5) 退出后旧请求异常迟到也不得覆盖错误标记或加载状态
+    await switcher.login('userA', 'secretA');
+    await Future<void>.delayed(Duration.zero);
+    expect(switcherApi.pendingPlaylists, hasLength(1));
+    final a3Playlists = switcherApi.pendingPlaylists.removeAt(0);
 
-      await switcher.logout();
-      a3Playlists.completeError(ApiException('A stale error', statusCode: 500));
-      await Future<void>.delayed(Duration.zero);
-      expect(switcher.playlists, isEmpty);
-      expect(switcher.playlistsLoaded, isFalse);
-      expect(switcher.lastError, isNull);
-    },
-  );
+    await switcher.logout();
+    a3Playlists.completeError(ApiException('A stale error', statusCode: 500));
+    await Future<void>.delayed(Duration.zero);
+    expect(switcher.playlists, isEmpty);
+    expect(switcher.playlistsLoaded, isFalse);
+    expect(switcher.lastError, isNull);
+  });
 
-  test(
-    'login stays busy until onTokenChanged finishes so callers cannot double-submit',
-    () async {
-      final refresh = Completer<void>();
-      final state = AuthState(
-        prefs,
-        api: api,
-        onTokenChanged: () => refresh.future,
-      );
-      addTearDown(state.dispose);
+  test('login stays busy until onTokenChanged finishes so callers cannot double-submit', () async {
+    final refresh = Completer<void>();
+    final state = AuthState(
+      prefs,
+      api: api,
+      onTokenChanged: () => refresh.future,
+    );
+    addTearDown(state.dispose);
 
-      final pending = state.login('alice', 'secret');
-      await Future<void>.delayed(Duration.zero);
-      expect(state.loggedIn, isTrue);
-      expect(state.busy, isTrue);
+    final pending = state.login('alice', 'secret');
+    await Future<void>.delayed(Duration.zero);
+    expect(state.loggedIn, isTrue);
+    expect(state.busy, isTrue);
 
-      refresh.complete();
-      expect(await pending, isTrue);
-      expect(state.busy, isFalse);
-    },
-  );
+    refresh.complete();
+    expect(await pending, isTrue);
+    expect(state.busy, isFalse);
+  });
 }
 
 class _AccountSwitchApi extends ApiClient {
@@ -290,10 +305,7 @@ class _AccountSwitchApi extends ApiClient {
   );
 
   @override
-  Future<List<Playlist>> fetchMyPlaylists({
-    int page = 1,
-    int pageSize = 100,
-  }) {
+  Future<List<Playlist>> fetchMyPlaylists({int page = 1, int pageSize = 100}) {
     final completer = Completer<List<Playlist>>();
     pendingPlaylists.add(completer);
     return completer.future;
@@ -301,4 +313,21 @@ class _AccountSwitchApi extends ApiClient {
 
   @override
   Future<List<Tag>> fetchTags({int page = 1, int pageSize = 500}) async => [];
+}
+
+class MemoryStore implements SecureTokenStore {
+  String? value;
+  bool fail = false;
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String token) async {
+    if (fail) throw StateError('write');
+    value = token;
+  }
+
+  @override
+  Future<void> delete() async {
+    value = null;
+  }
 }

@@ -45,7 +45,7 @@ void main() {
   });
 
   test('login posts credentials to the public auth endpoint', () async {
-    prefs.token = 'expired-token';
+    await prefs.saveToken('expired-token');
     final adapter = TestAdapter((request) {
       if (request.method == 'POST' && request.uri.path == '/api/auth/me') {
         return jsonResponse({'token': 'new-token'});
@@ -76,7 +76,7 @@ void main() {
     });
     final api = ApiClient(adapter: adapter)..attachPrefs(prefs);
 
-    prefs.token = 'previous-token';
+    await prefs.saveToken('previous-token');
     final candidate = await api.login('test-user', 'test-password');
     final session = await api.fetchSession(sessionToken: candidate);
 

@@ -139,7 +139,7 @@ void main() {
       });
 
       // Signed-in request
-      prefs.token = 'jwt-token';
+      await prefs.saveToken('jwt-token');
       await api.fetchSimilarWorks(100, page: 1, subtitle: false);
       final authReq = adapter.requests.last;
       expect(authReq.headers['Authorization'], 'Bearer jwt-token');

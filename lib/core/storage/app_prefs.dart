@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'secure_token_store.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,12 +9,41 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// 所有键都集中在此，避免散落在各处的字符串字面量。
 class AppPrefs {
-  AppPrefs(this._sp);
+  AppPrefs._(this._sp, this._store);
+  final SecureTokenStore _store;
 
   final SharedPreferences _sp;
 
-  static Future<AppPrefs> load() async =>
-      AppPrefs(await SharedPreferences.getInstance());
+  static const _invalid = 'auth.pendingRemoval';
+  static Future<AppPrefs> load({
+    SecureTokenStore store = const SecureTokenStore(),
+  }) async {
+    final sp = await SharedPreferences.getInstance();
+    final prefs = AppPrefs._(sp, store);
+    final legacy = sp.getString(_kToken);
+    if (sp.getBool(_invalid) == true) {
+      await prefs.saveToken(null);
+      return prefs;
+    }
+    try {
+      final secure = await store.read();
+      prefs._token = secure ?? legacy;
+      if (legacy != null) {
+        if (secure == null && legacy.isNotEmpty) {
+          await store.write(legacy);
+        }
+        await sp.remove(_kToken);
+      }
+    } catch (_) {
+      // 首次迁移失败时保留旧凭据，下一次启动重试。
+      prefs._token ??= legacy;
+      if (legacy == null) {
+        prefs.needsLogin = true;
+        await prefs.saveToken(null);
+      }
+    }
+    return prefs;
+  }
 
   // --- keys ---
   static const _kToken = 'auth.token';
@@ -40,17 +71,27 @@ class AppPrefs {
   static const _kLastUpdateCheckMs = 'update.lastCheckMs';
 
   // --- 鉴权 ---
-  String? get token {
-    final t = _sp.getString(_kToken);
-    return (t == null || t.isEmpty) ? null : t;
-  }
-
-  set token(String? value) {
-    if (value == null || value.isEmpty) {
-      _sp.remove(_kToken);
-    } else {
-      _sp.setString(_kToken, value);
-    }
+  String? _token;
+  bool needsLogin = false;
+  String? get token => _token?.isEmpty == true ? null : _token;
+  Future<void> _pending = Future.value();
+  Future<void> saveToken(String? value) {
+    _token = value;
+    return _pending = _pending.then((_) async {
+      try {
+        await _sp.setBool(_invalid, true);
+        await _sp.remove(_kToken);
+        if (value == null || value.isEmpty) {
+          await _store.delete();
+        } else {
+          await _store.write(value);
+        }
+        await _sp.remove(_invalid);
+        needsLogin = false;
+      } catch (_) {
+        needsLogin = true;
+      }
+    });
   }
 
   /// 与当前登录凭据绑定的稳定账号范围（不含明文令牌），用于冷启动恢复队列时隔离缓存。
@@ -242,10 +283,11 @@ class AppPrefs {
   });
 
   Future<void> clearAll() async {
-    final keep = token;
+    await _pending;
+    final pending = _sp.getBool(_invalid) == true;
     final keepScope = accountScope;
     await _sp.clear();
-    if (keep != null) await _sp.setString(_kToken, keep);
+    if (pending) await _sp.setBool(_invalid, true);
     if (keepScope != null) await _sp.setString(_kAccountScope, keepScope);
   }
 }

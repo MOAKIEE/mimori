@@ -15,6 +15,7 @@ class AuthState extends ChangeNotifier {
     : _api = api ?? ApiClient.instance {
     _api.attachPrefs(_prefs);
     _token = _prefs.token;
+    if (_prefs.needsLogin) _lastError = '登录凭据存储异常，请重新登录';
   }
 
   final AppPrefs _prefs;
@@ -228,8 +229,15 @@ class AuthState extends ChangeNotifier {
   Future<void>? _setToken(String? token) {
     if (_token == token) return null;
     _token = token;
-    _prefs.token = token;
-    return onTokenChanged?.call();
+    return Future.wait([
+      _prefs.saveToken(token),
+      if (onTokenChanged != null) onTokenChanged!(),
+    ]).then((_) {
+      if (_prefs.needsLogin) {
+        _lastError = '登录凭据存储异常，请重新登录';
+        notifyListeners();
+      }
+    });
   }
 
   void clearError() {
