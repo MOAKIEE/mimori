@@ -100,6 +100,14 @@ void main() {
     },
   );
 
+  test('unreadable secure store requests login without blocking startup', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = MemoryStore()..failRead = true;
+    final restored = await AppPrefs.load(store: store);
+    expect(restored.token, isNull);
+    expect(restored.needsLogin, isTrue);
+  });
+
   test('expired token is cleared before any cloud request', () async {
     api.error = ApiException('expired', statusCode: 401);
     await auth.bootstrap();
@@ -318,8 +326,12 @@ class _AccountSwitchApi extends ApiClient {
 class MemoryStore implements SecureTokenStore {
   String? value;
   bool fail = false;
+  bool failRead = false;
   @override
-  Future<String?> read() async => value;
+  Future<String?> read() async {
+    if (failRead) throw StateError('read');
+    return value;
+  }
   @override
   Future<void> write(String token) async {
     if (fail) throw StateError('write');

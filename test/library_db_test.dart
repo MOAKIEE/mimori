@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -10,6 +11,21 @@ void main() {
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+  });
+  test('version 3 upgrades without losing existing documents', () async {
+    final folder = await Directory.systemTemp.createTemp('mimori-v3-');
+    addTearDown(() => folder.delete(recursive: true));
+    final path = '${folder.path}/library.db';
+    final old = await openDatabase(path, version: 3, onCreate: (db, _) async {
+      await db.execute('CREATE TABLE documents (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      await db.insert('documents', {'key':'playerQueue','value':'[1]'});
+    });
+    await old.close();
+    final db = await LibraryDb.open(path: path);
+    addTearDown(db.close);
+    expect(await db.readDocument('playerQueue'), [1]);
+    await db.follow('tag','2','test',true);
+    expect(await db.facets(), hasLength(1));
   });
   test('resume skips completed tracks and isolates works', () async {
     final db = await LibraryDb.open(path: inMemoryDatabasePath);

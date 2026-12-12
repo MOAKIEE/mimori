@@ -233,9 +233,7 @@ class ApiClient {
       case DioExceptionType.unknown:
         return true;
       default:
-        // 5xx / 502 / 521 之类的网关错误也值得换线路。
-        final code = e.response?.statusCode ?? 0;
-        return code >= 500;
+        return false;
     }
   }
 
