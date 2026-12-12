@@ -283,7 +283,6 @@ const Map<String, String> _zh = {
   'player.lowQuality': '低音质（省流量）',
   'player.autoNext': '播完自动下一首',
   'player.streamCache': '在线播放缓存',
-  'player.volumeBoost': '音量增强',
   'player.nothing': '还没有播放内容',
   'player.nothingHint': '去挑一个喜欢的作品开始收听吧',
 
@@ -660,7 +659,6 @@ const Map<String, String> _ja = {
   'player.lowQuality': '低音質（通信量節約）',
   'player.autoNext': '自動で次の曲へ',
   'player.streamCache': 'ストリーミング音声キャッシュ',
-  'player.volumeBoost': '音量ブースト',
   'player.nothing': '再生中のトラックがありません',
   'player.nothingHint': 'お気に入りの作品を選んで聴いてみましょう',
 
@@ -1042,7 +1040,6 @@ const Map<String, String> _en = {
   'player.lowQuality': 'Low quality (data saver)',
   'player.autoNext': 'Auto play next',
   'player.streamCache': 'Streaming audio cache',
-  'player.volumeBoost': 'Volume boost',
   'player.nothing': 'Nothing is playing',
   'player.nothingHint': 'Pick a work you like and start listening',
 

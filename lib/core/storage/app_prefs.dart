@@ -62,7 +62,6 @@ class AppPrefs {
   static const _kLowQuality = 'player.lowQuality';
   static const _kAutoPlayNext = 'player.autoPlayNext';
   static const _kStreamCache = 'player.streamCache';
-  static const _kVolumeBoost = 'player.volumeBoost';
   static const _kSleepMinutes = 'player.sleepMinutes';
   static const _kFirstRun = 'app.firstRun';
   static const _kTagCatalogVersion = 'tag.catalogVersion';
@@ -233,10 +232,6 @@ class AppPrefs {
   bool get streamCacheEnabled => _sp.getBool(_kStreamCache) ?? false;
 
   set streamCacheEnabled(bool v) => _sp.setBool(_kStreamCache, v);
-
-  bool get volumeBoost => _sp.getBool(_kVolumeBoost) ?? false;
-
-  set volumeBoost(bool v) => _sp.setBool(_kVolumeBoost, v);
 
   /// 上次使用的定时关闭分钟数，0 表示未启用。
   int get sleepMinutes => _sp.getInt(_kSleepMinutes) ?? 0;

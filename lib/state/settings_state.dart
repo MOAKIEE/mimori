@@ -185,14 +185,6 @@ class SettingsState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get volumeBoost => _prefs.volumeBoost;
-
-  set volumeBoost(bool v) {
-    if (v == volumeBoost) return;
-    _prefs.volumeBoost = v;
-    notifyListeners();
-  }
-
   int get sleepMinutes => _prefs.sleepMinutes;
 
   set sleepMinutes(int v) {
