@@ -167,6 +167,13 @@ class AppPrefs {
 
   set playbackSpeed(double v) => _sp.setDouble(_kPlaybackSpeed, v);
 
+  bool get smartPlaybackEnabled => _sp.getBool('smartPlaybackEnabled') ?? true;
+  set smartPlaybackEnabled(bool v) => _sp.setBool('smartPlaybackEnabled', v);
+  String get sePreference => _sp.getString('sePreference') ?? 'any';
+  set sePreference(String v) => _sp.setString('sePreference', v);
+  String get formatPreference =>
+      _sp.getString('formatPreference') ?? 'mp3,flac,wav';
+  set formatPreference(String v) => _sp.setString('formatPreference', v);
   bool get preferLowQuality => _sp.getBool(_kLowQuality) ?? false;
 
   set preferLowQuality(bool v) => _sp.setBool(_kLowQuality, v);

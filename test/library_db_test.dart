@@ -11,6 +11,16 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
+  test('resume skips completed tracks and isolates works', () async {
+    final db = await LibraryDb.open(path: inMemoryDatabasePath);
+    for (final hash in ['old', 'new', 'end']) {
+      await db.saveProgress(hash: hash, workId: 1,
+          positionMs: hash == 'end' ? 7000 : 1000, durationMs: 10000);
+    }
+    expect(await db.resumable(1), ['new', 'old']);
+    expect(await db.resumable(2), isEmpty);
+    await db.close();
+  });
   test('favorites beyond 500 survive refresh; backup merges atomically and remaps lists', () async {
     final db = await LibraryDb.open(path: inMemoryDatabasePath);
     for (var i = 1; i <= 501; i++) {

@@ -348,6 +348,13 @@ class LibraryDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  Future<List<String>> resumable(int id) async => (await _db.query(
+    'progress',
+    columns: ['hash'],
+    where: 'work_id=? AND position_ms>0 AND position_ms<duration_ms-3000',
+    whereArgs: [id],
+    orderBy: 'updated_at DESC,rowid DESC',
+  )).map((r) => r['hash'] as String).toList();
   Future<int> progressFor(String hash) async {
     final rows = await _db.query(
       'progress',

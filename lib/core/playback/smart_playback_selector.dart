@@ -11,10 +11,12 @@ enum FolderContent { main, bonus, sample, aftertalk, unknown }
 FolderContent _content(String name) {
   final s = name.toLowerCase();
   if (RegExp('sample|trial|试听|試聴|体験').hasMatch(s)) return FolderContent.sample;
-  if (RegExp('after[ _-]?talk|フリートーク|キャストトーク').hasMatch(s))
+  if (RegExp('after[ _-]?talk|フリートーク|キャストトーク').hasMatch(s)) {
     return FolderContent.aftertalk;
-  if (RegExp('特典|赠品|おまけ|オマケ|bonus|extra').hasMatch(s))
+  }
+  if (RegExp('特典|赠品|おまけ|オマケ|bonus|extra').hasMatch(s)) {
     return FolderContent.bonus;
+  }
   if (RegExp('本編|正片|main').hasMatch(s)) return FolderContent.main;
   return FolderContent.unknown;
 }
@@ -47,14 +49,16 @@ class FolderCandidate {
       if (![
         FolderContent.unknown,
         FolderContent.main,
-      ].contains(_content(t.title)))
+      ].contains(_content(t.title))) {
         continue;
-      if (t.title.contains('.'))
+      }
+      if (t.title.contains('.')) {
         counts.update(
           t.title.split('.').last.toLowerCase(),
           (v) => v + 1,
           ifAbsent: () => 1,
         );
+      }
     }
     return counts.isEmpty
         ? ''
@@ -102,8 +106,9 @@ class SmartPlaybackSelector {
   }) {
     final all = folders(tracks);
     for (final f in all) {
-      if (jsonEncode(f.path) == jsonEncode(remembered))
+      if (jsonEncode(f.path) == jsonEncode(remembered)) {
         return SmartPlaybackPlan([f], all, ['remembered']);
+      }
     }
     final reasons = <String>[];
     var pool = all
@@ -114,12 +119,14 @@ class SmartPlaybackSelector {
           ].contains(f.content),
         )
         .toList();
-    if (pool.isEmpty)
+    if (pool.isEmpty) {
       return SmartPlaybackPlan([], all, [
         'noMain',
       ], confidence: SelectionConfidence.low);
-    if (pool.any((f) => f.content != FolderContent.bonus))
+    }
+    if (pool.any((f) => f.content != FolderContent.bonus)) {
       pool.removeWhere((f) => f.content == FolderContent.bonus);
+    }
     if (se != SePreference.any) {
       final matches = pool.where((f) => f.se == se).toList();
       if (matches.isEmpty) {

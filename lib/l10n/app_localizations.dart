@@ -56,6 +56,13 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'formats': '格式优先级',
+  'withSe': '有音效',
+  'withoutSe': '无音效',
+  'any': '不限音效',
+  'folder': '选择目录',
+  'resumeWork': '继续收听',
+  'smart': '智能播放',
   "notes.title": "收听工具",
   "notes.toolsTitle": "收听工具",
   "notes.subtitles": "字幕",
@@ -77,8 +84,7 @@ const Map<String, String> _zh = {
   "notes.sourceManualLocal": "手动指定 · 本地导入",
   "notes.sourceNone": "未加载字幕",
   "notes.noOnlineSubtitle": "作品中没有可用的 LRC / SRT / VTT 字幕，可从本地导入",
-  "notes.subtitleHint":
-      "支持 UTF-8 编码的 LRC、SRT 或 VTT 字幕，文件不超过 2 MB。",
+  "notes.subtitleHint": "支持 UTF-8 编码的 LRC、SRT 或 VTT 字幕，文件不超过 2 MB。",
   "notes.offset": "时间偏移",
   "notes.offsetHint": "正偏移使字幕延后显示，仅随本章当前字幕生效。",
   "notes.follow": "跟随播放",
@@ -355,8 +361,7 @@ const Map<String, String> _zh = {
   'settings.checkingUpdate': '正在检查更新…',
   'settings.autoCheckUpdate': '启动时自动检查',
   'settings.githubRepo': 'GitHub 仓库',
-  'settings.aboutText':
-      'Mimori 是非官方第三方客户端，所有内容与数据均来自 asmr.one 公开接口，仅供学习交流使用。',
+  'settings.aboutText': 'Mimori 是非官方第三方客户端，所有内容与数据均来自 asmr.one 公开接口，仅供学习交流使用。',
 
   'update.availableTitle': '发现新版本',
   'update.foundShort': '发现新版本 {version}',
@@ -416,6 +421,13 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'formats': '形式の優先順位',
+  'withSe': 'SEあり',
+  'withoutSe': 'SEなし',
+  'any': '効果音の指定なし',
+  'folder': 'フォルダを選択',
+  'resumeWork': '続きから再生',
+  'smart': 'スマート再生',
   "notes.title": "リスニングツール",
   "notes.toolsTitle": "リスニングツール",
   "notes.subtitles": "字幕",
@@ -437,8 +449,7 @@ const Map<String, String> _ja = {
   "notes.sourceManualLocal": "手動指定 · ローカル",
   "notes.sourceNone": "字幕なし",
   "notes.noOnlineSubtitle": "作品に対応字幕がありません。ローカルファイルを読み込めます",
-  "notes.subtitleHint":
-      "UTF-8 の LRC、SRT、VTT 字幕（最大 2 MB）に対応しています。",
+  "notes.subtitleHint": "UTF-8 の LRC、SRT、VTT 字幕（最大 2 MB）に対応しています。",
   "notes.offset": "オフセット",
   "notes.offsetHint": "正の値で字幕の表示を遅らせます。このトラックの現在の字幕にのみ適用されます。",
   "notes.follow": "再生に追従",
@@ -707,10 +718,10 @@ const Map<String, String> _ja = {
   'settings.clearAction': '削除',
   'settings.cacheScopeNote': 'ダウンロード・手動字幕・オフセットには影響しません。',
   'settings.clearData': 'ローカルデータを削除',
-  'settings.clearDataConfirm':
-      'お気に入り・再生履歴・検索履歴・ローカルリスト・再生位置・ブックマーク・読み込んだ字幕・ダウンロード記録と音声ファイルをすべて削除します。元に戻せません。',
+  'settings.clearDataConfirm': 'お気に入り・再生履歴・検索履歴・ローカルリスト・再生位置・ブックマーク・読み込んだ字幕・ダウンロード記録と音声ファイルをすべて削除します。元に戻せません。',
   'settings.cleared': 'ローカルデータを削除しました',
-  'settings.clearedWithFailures': '他のローカルデータを削除しました。削除できなかったダウンロードファイルは {n} 件です。',
+  'settings.clearedWithFailures':
+      '他のローカルデータを削除しました。削除できなかったダウンロードファイルは {n} 件です。',
   'settings.about': 'このアプリについて',
   'settings.version': 'バージョン',
   'settings.checkUpdate': 'アップデートを確認',
@@ -778,6 +789,13 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'formats': 'Format priority',
+  'withSe': 'With effects',
+  'withoutSe': 'Without effects',
+  'any': 'Any sound effects',
+  'folder': 'Select folder',
+  'resumeWork': 'Resume',
+  'smart': 'Smart play',
   "notes.title": "Listening tools",
   "notes.toolsTitle": "Listening tools",
   "notes.subtitles": "Subtitles",
@@ -800,11 +818,9 @@ const Map<String, String> _en = {
   "notes.sourceNone": "No subtitles loaded",
   "notes.noOnlineSubtitle":
       "No supported subtitles in this work; import a local file",
-  "notes.subtitleHint":
-      "Supports UTF-8 LRC, SRT, or VTT subtitles up to 2 MB.",
+  "notes.subtitleHint": "Supports UTF-8 LRC, SRT, or VTT subtitles up to 2 MB.",
   "notes.offset": "Time offset",
-  "notes.offsetHint":
-      "Positive offset delays subtitles and applies only to the current subtitle for this track.",
+  "notes.offsetHint": "Positive offset delays subtitles and applies only to the current subtitle for this track.",
   "notes.follow": "Follow playback",
   "notes.clearLoop": "Clear A–B loop",
   "notes.invalidLoop": "Set A first; B must be more than 0.5 seconds later",
@@ -1009,8 +1025,7 @@ const Map<String, String> _en = {
   'library.emptyFavorites': 'No favorites yet',
   'library.emptyHistory': 'Nothing played yet',
   'library.clearFavorites': 'Clear all favorites',
-  'library.clearFavoritesConfirm':
-      'Remove all favorites? History, playlists, progress, bookmarks, and downloaded files are kept. This cannot be undone.',
+  'library.clearFavoritesConfirm': 'Remove all favorites? History, playlists, progress, bookmarks, and downloaded files are kept. This cannot be undone.',
 
   'playlist.title': 'Playlists',
   'playlist.create': 'New playlist',
@@ -1075,11 +1090,9 @@ const Map<String, String> _en = {
   'settings.cacheScopeNote':
       'Downloads, manual subtitles, and saved offsets are kept.',
   'settings.clearData': 'Clear local data',
-  'settings.clearDataConfirm':
-      'Deletes all favorites, listening and search history, local playlists, playback progress, bookmarks, imported subtitles, download records, and audio files. This cannot be undone.',
+  'settings.clearDataConfirm': 'Deletes all favorites, listening and search history, local playlists, playback progress, bookmarks, imported subtitles, download records, and audio files. This cannot be undone.',
   'settings.cleared': 'Local data cleared',
-  'settings.clearedWithFailures':
-      'Other local data cleared. Download files that could not be deleted: {n}.',
+  'settings.clearedWithFailures': 'Other local data cleared. Download files that could not be deleted: {n}.',
   'settings.about': 'About',
   'settings.version': 'Version',
   'settings.checkUpdate': 'Check for updates',

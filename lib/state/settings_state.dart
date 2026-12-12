@@ -122,6 +122,24 @@ class SettingsState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get smartPlaybackEnabled => _prefs.smartPlaybackEnabled;
+  set smartPlaybackEnabled(bool v) {
+    _prefs.smartPlaybackEnabled = v;
+    notifyListeners();
+  }
+
+  String get sePreference => _prefs.sePreference;
+  set sePreference(String v) {
+    _prefs.sePreference = v;
+    notifyListeners();
+  }
+
+  String get formatPreference => _prefs.formatPreference;
+  set formatPreference(String v) {
+    _prefs.formatPreference = v;
+    notifyListeners();
+  }
+
   bool get preferLowQuality => _prefs.preferLowQuality;
 
   set preferLowQuality(bool v) {

@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/playback/smart_playback_selector.dart';
 import '../core/api/api_client.dart';
 import '../core/models/common.dart';
 import '../core/models/review.dart';
@@ -49,6 +52,34 @@ class WorkDetailScreen extends StatefulWidget {
 class _WorkDetailScreenState extends State<WorkDetailScreen> {
   late Work _work = widget.work;
   List<TrackNode> _tracks = const [];
+  List<String>? _remembered;
+  AudioTrack? _resume;
+  SmartPlaybackPlan _plan(SettingsState s) => SmartPlaybackSelector.select(
+    _flatTracks,
+    remembered: _remembered,
+    se: SePreference.values.byName(s.sePreference),
+    formats: s.formatPreference.split(','),
+    lowQuality: s.preferLowQuality,
+  );
+  Future<void> _refreshResume() async {
+    final id = _work.id;
+    final lib = context.read<LibraryState>();
+    final saved = await lib.readDocument('workFolder:$id');
+    final hashes = await lib.resumable(id);
+    final local = await lib.downloadedPaths(id);
+    if (!mounted || id != _work.id) return;
+    final byHash = {
+      for (final t in _flatTracks)
+        if (local.containsKey(t.hash) ||
+            _api.resolveStreamTarget(t.node, preferLowQuality: false) != null)
+          t.hash: t,
+    };
+    setState(() {
+      _remembered = saved is List ? saved.whereType<String>().toList() : null;
+      _resume = hashes.map((h) => byHash[h]).nonNulls.firstOrNull;
+    });
+  }
+
   List<AudioTrack> _flatTracks = const [];
   ReviewPage _reviews = ReviewPage.empty;
 
@@ -113,6 +144,8 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
     if (oldWidget.work.id != widget.work.id) {
       _work = widget.work;
       _tracks = const [];
+      _resume = null;
+      _remembered = null;
       _flatTracks = const [];
       _detailError = null;
       _trackError = null;
@@ -307,9 +340,8 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
   Future<void> _openStatusPicker() async {
     final auth = context.read<AuthState>();
     if (!auth.hasToken) {
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
       return;
     }
     if (_savingStatus || _loadingStatus) return;
@@ -449,11 +481,44 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
       });
     } catch (e) {
       if (!mounted || _work.id != workId) return;
+      final rows = await context.read<LibraryState>().downloadsFor(workId);
+      final local = <TrackNode>[];
+      rows.sort((a, b) => a.trackIndex.compareTo(b.trackIndex));
+      for (final r in rows) {
+        if (!await File(r.filePath).exists()) continue;
+        var node = TrackNode(
+          type: 'audio',
+          hash: r.hash,
+          title: r.title,
+          duration: r.duration,
+          size: r.size,
+        );
+        if (r.folderLabel.isNotEmpty)
+          node = TrackNode(
+            type: 'folder',
+            title: r.folderLabel,
+            children: [node],
+          );
+        local.add(node);
+      }
+      if (!mounted || _work.id != workId) return;
+      if (local.isNotEmpty) {
+        setState(() {
+          _tracks = local;
+          _flatTracks = local.expand((n) => n.flatten()).toList();
+          _loadingTracks = false;
+        });
+        await _refreshResume();
+        return;
+      }
+      if (!mounted || _work.id != workId) return;
       setState(() {
         _loadingTracks = false;
         _trackError = e is ApiException ? e.message : '$e';
       });
+      return;
     }
+    await _refreshResume();
   }
 
   Future<void> _loadReviews({int? workId, String? accountKey}) async {
@@ -486,16 +551,69 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
   // 操作
   // ---------------------------------------------------------------------------
 
-  Future<void> _playAll({bool shuffle = false, int startIndex = 0}) async {
+  Future<void> _choose({bool shuffle = false}) async {
+    final lib = context.read<LibraryState>();
+    final id = _work.id;
+    final plan = _plan(context.read<SettingsState>());
+    final l = L10n.of(context);
+    final f = await showModalBottomSheet<FolderCandidate>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              title: Text(l('folder')),
+              trailing: IconButton(
+                icon: const Icon(Icons.restore),
+                onPressed: () {
+                  Navigator.pop(c);
+                  setState(() => _remembered = null);
+                  lib.writeDocument('workFolder:$id', null);
+                },
+              ),
+            ),
+            for (final f in [...plan.selectedFolders, ...plan.alternatives])
+              ListTile(
+                title: Text(f.label.isEmpty ? '/' : f.label),
+                subtitle: Text('${f.format} · ${f.tracks.length}'),
+                onTap: () => Navigator.pop(c, f),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (f == null || !mounted || id != _work.id) return;
+    setState(() => _remembered = f.path);
+    await lib.writeDocument('workFolder:$id', f.path);
+    if (mounted && id == _work.id) {
+      await _playAll(queue: f.tracks, shuffle: shuffle);
+    }
+  }
+
+  Future<void> _playAll({
+    List<AudioTrack>? queue,
+    bool shuffle = false,
+    int startIndex = 0,
+  }) async {
     final l = L10n.of(context);
     if (_flatTracks.isEmpty) {
       _toast(_loadingTracks ? l('common.loading') : l('detail.noTracks'));
       return;
     }
+    final settings = context.read<SettingsState>();
+    if (queue == null && settings.smartPlaybackEnabled) {
+      final plan = _plan(settings);
+      if (plan.confidence == SelectionConfidence.low) {
+        return _choose(shuffle: shuffle);
+      }
+      queue = plan.tracks;
+    }
+    queue ??= _flatTracks;
     final player = context.read<PlayerState>();
     final result = await player.playWork(
       _work,
-      _flatTracks,
+      queue,
       startIndex: startIndex,
       shuffle: shuffle,
     );
@@ -509,15 +627,22 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
       _toast(
         l('detail.needLoginSomeTracks', {
           'unplayable': result.unplayable,
-          'total': _flatTracks.length,
+          'total': queue.length,
         }),
       );
     }
-    Navigator.of(context)
+    await Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const PlayerScreen()));
+    if (mounted) await _refreshResume();
   }
 
-  Future<void> _playOne(int index) => _playAll(startIndex: index);
+  Future<void> _playOne(int index) {
+    final t = _flatTracks[index];
+    final q = SmartPlaybackSelector.folders(_flatTracks)
+        .firstWhere((f) => f.tracks.contains(t))
+        .tracks;
+    return _playAll(queue: q, startIndex: q.indexOf(t));
+  }
 
   Future<void> _toggleFavorite() async {
     final l = L10n.of(context);
@@ -581,6 +706,7 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
     final l = L10n.of(context);
     final theme = Theme.of(context);
     final settings = context.watch<SettingsState>();
+    final plan = _plan(settings);
     final isFav = context.select<LibraryState, bool>(
       (s) => s.isFavorite(_work.id),
     );
@@ -641,7 +767,16 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
               loading: _loadingDetail,
               error: _detailError,
               isFavorite: isFav,
-              trackCount: _flatTracks.length,
+              playLabel: _resume != null
+                  ? l('resumeWork')
+                  : settings.smartPlaybackEnabled
+                  ? l('smart')
+                  : l('action.play'),
+              trackCount: _resume != null
+                  ? 0
+                  : settings.smartPlaybackEnabled
+                  ? plan.tracks.length
+                  : _flatTracks.length,
               activeDownloads: activeTasks,
               trackLoading: _loadingTracks,
               hasToken: context.watch<AuthState>().hasToken,
@@ -650,7 +785,9 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
               statusSaving: _savingStatus,
               statusScanHasMore: _reviewScanHasMore && !_statusConfirmed,
               statusError: _statusError,
-              onPlay: () => _playAll(),
+              onPlay: () => _resume == null
+                  ? _playAll()
+                  : _playOne(_flatTracks.indexOf(_resume!)),
               onShuffle: () => _playAll(shuffle: true),
               onFavorite: _toggleFavorite,
               onPlaylist: () => showAddToPlaylistSheet(context, _work),
@@ -659,6 +796,36 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
               onRetryStatus: _retryLoadStatus,
             ),
           ),
+          if (_flatTracks.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  if (_resume != null)
+                    TextButton(
+                      onPressed: () => _playAll(),
+                      child: Text(
+                        l(
+                          settings.smartPlaybackEnabled
+                              ? 'smart'
+                              : 'action.play',
+                        ),
+                      ),
+                    ),
+                  TextButton.icon(
+                    onPressed: _choose,
+                    icon: const Icon(Icons.folder_open),
+                    label: Text(
+                      plan.selectedFolders.isEmpty
+                          ? l('folder')
+                          : plan.selectedFolders
+                                .map((f) => f.label.isEmpty ? '/' : f.label)
+                                .join(' + '),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (_work.tags.isNotEmpty)
             SliverToBoxAdapter(
               child: _Section(
@@ -858,6 +1025,7 @@ class _HeaderCard extends StatelessWidget {
     required this.loading,
     required this.error,
     required this.isFavorite,
+    required this.playLabel,
     required this.trackCount,
     required this.activeDownloads,
     required this.trackLoading,
@@ -880,6 +1048,7 @@ class _HeaderCard extends StatelessWidget {
   final bool loading;
   final String? error;
   final bool isFavorite;
+  final String playLabel;
   final int trackCount;
   final int activeDownloads;
   final bool trackLoading;
@@ -1042,7 +1211,7 @@ class _HeaderCard extends StatelessWidget {
                     child: Text(
                       trackLoading
                           ? l('common.loading')
-                          : '${l('action.play')}${trackCount > 0 ? ' ($trackCount)' : ''}',
+                          : '$playLabel${trackCount > 0 ? ' ($trackCount)' : ''}',
                     ),
                   ),
                 ),
@@ -1361,7 +1530,7 @@ class _TrackList extends StatelessWidget {
 
     var index = -1;
     final rows = <Widget>[];
-    void walk(List<TrackNode> list, int depth) {
+    void walk(List<TrackNode> list, int depth, List<Widget> rows) {
       for (final node in list) {
         if (node.isAudio) {
           index++;
@@ -1379,29 +1548,27 @@ class _TrackList extends StatelessWidget {
             ),
           );
         } else if (node.isFolder || node.children.isNotEmpty) {
+          final start = index + 1;
+          final children = <Widget>[];
+          walk(node.children, depth + 1, children);
+          final first = node.children.indexWhere((n) => n.isAudio);
+          final offset = first < 0
+              ? null
+              : start +
+                    node.children.take(first).expand((n) => n.flatten()).length;
           rows.add(
-            Padding(
-              padding: EdgeInsets.fromLTRB(6.0 + depth * 14, 12, 0, 6),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.folder_outlined,
-                    size: 15,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      node.title,
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+            ExpansionTile(
+              initiallyExpanded: true,
+              title: Text(node.title),
+              leading: offset == null
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.play_circle_outline),
+                      onPressed: () => onPlayIndex(offset),
                     ),
-                  ),
-                ],
-              ),
+              children: children,
             ),
           );
-          walk(node.children, depth + 1);
         } else {
           final lower = node.title.toLowerCase();
           final isSub =
@@ -1440,7 +1607,7 @@ class _TrackList extends StatelessWidget {
       }
     }
 
-    walk(nodes, 0);
+    walk(nodes, 0, rows);
 
     return Column(
       children: [
@@ -1724,7 +1891,11 @@ class _ListeningStatusBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
             children: [
-              Icon(_statusIcon(hasToken ? status : null), size: 19, color: accent),
+              Icon(
+                _statusIcon(hasToken ? status : null),
+                size: 19,
+                color: accent,
+              ),
               const SizedBox(width: 10),
               Text(
                 l('status.title'),
@@ -1787,7 +1958,10 @@ class _ListeningStatusSheet extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-              child: Text(l('status.title'), style: theme.textTheme.titleMedium),
+              child: Text(
+                l('status.title'),
+                style: theme.textTheme.titleMedium,
+              ),
             ),
             for (final status in ListeningStatus.values)
               ListTile(

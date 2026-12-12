@@ -54,6 +54,12 @@ class _CoverlessSessionApi extends SessionApi {
 
 class _DetailTestLibrary extends DownloadLibrary {
   @override
+  Future<Object?> readDocument(String key) async => null;
+
+  @override
+  Future<List<String>> resumable(int id) async => [];
+
+  @override
   bool isFavorite(int workId) => false;
 
   @override
@@ -272,8 +278,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('01 Main'), findsOneWidget);
-      expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
+      expect(find.text('01 Main'), findsNWidgets(2));
+      expect(find.byIcon(Icons.folder_open), findsOneWidget);
+      expect(find.byType(ExpansionTile), findsWidgets);
       expect(find.byIcon(Icons.subtitles_outlined), findsOneWidget);
       expect(find.byIcon(Icons.description_outlined), findsOneWidget);
       expect(tester.takeException(), isNull);

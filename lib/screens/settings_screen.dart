@@ -157,6 +157,37 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 SwitchListTile(
+                  title: Text(l('smart')),
+                  value: settings.smartPlaybackEnabled,
+                  onChanged: (v) => settings.smartPlaybackEnabled = v,
+                ),
+                ListTile(
+                  title: Text(l(settings.sePreference)),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (v) => settings.sePreference = v,
+                    itemBuilder: (_) => [
+                      for (final v in ['any', 'withSe', 'withoutSe'])
+                        PopupMenuItem(value: v, child: Text(l(v))),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  title: Text(l('formats')),
+                  subtitle: Text(settings.formatPreference),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (v) => settings.formatPreference = v,
+                    itemBuilder: (_) => [
+                      for (final v in [
+                        'mp3,flac,wav',
+                        'flac,wav,mp3',
+                        'wav,flac,mp3',
+                        'm4a,mp3,flac,wav',
+                      ])
+                        PopupMenuItem(value: v, child: Text(v)),
+                    ],
+                  ),
+                ),
+                SwitchListTile(
                   secondary: const Icon(Icons.data_saver_on_rounded),
                   title: Text(l('player.lowQuality')),
                   value: settings.preferLowQuality,
@@ -342,7 +373,9 @@ class SettingsScreen extends StatelessWidget {
       ThemeMode.light => l('settings.theme.light'),
       ThemeMode.dark => l('settings.theme.dark'),
     };
-    return settings.useCoverAccent ? '$mode · ${l('settings.coverAccent')}' : mode;
+    return settings.useCoverAccent
+        ? '$mode · ${l('settings.coverAccent')}'
+        : mode;
   }
 
   String _languageLabel(L10n l, Locale? locale) {
@@ -618,9 +651,8 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _handleAccountTap(BuildContext context, AuthState auth) async {
     if (!auth.hasToken) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
       return;
     }
     final l = L10n.of(context);
@@ -649,9 +681,8 @@ class SettingsScreen extends StatelessWidget {
     if (action == 'logout') {
       await auth.logout();
     } else if (action == 'switch') {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
     }
   }
 
@@ -1016,9 +1047,8 @@ class _RowLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10, top: 4),
       child: Text(
         text,
-        style: Theme.of(
-          context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.w700),
       ),
     );
   }

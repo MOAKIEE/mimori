@@ -228,6 +228,7 @@ class LibraryState extends ChangeNotifier {
     ),
   );
 
+  Future<List<String>> resumable(int id) => _db.resumable(id);
   Future<int> progressFor(String hash) => _db.progressFor(hash);
 
   Future<double> workProgressRatio(int workId) => _db.workProgressRatio(workId);
