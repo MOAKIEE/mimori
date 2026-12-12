@@ -73,10 +73,12 @@ class AppPrefs {
   String? _token;
   bool needsLogin = false;
   String? get token => _token?.isEmpty == true ? null : _token;
-  Future<void> _pending = Future.value();
+  Future<void>? _pending;
   Future<void> saveToken(String? value) {
     _token = value;
-    return _pending = _pending.then((_) async {
+    final previous = _pending;
+    Future<void> persist() async {
+      if (previous != null) await previous;
       try {
         await _sp.setBool(_invalid, true);
         await _sp.remove(_kToken);
@@ -90,6 +92,11 @@ class AppPrefs {
       } catch (_) {
         needsLogin = true;
       }
+    }
+
+    final task = _pending = persist();
+    return task.whenComplete(() {
+      if (identical(_pending, task)) _pending = null;
     });
   }
 
