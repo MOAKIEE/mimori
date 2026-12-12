@@ -235,7 +235,131 @@ class ListeningNotes extends ChangeNotifier {
     unawaited(_loadSubtitle());
   }
 
+  bool _bilingual = false;
+  int _secondaryGeneration = 0;
+  List<SubtitleCue> secondaryCues = const [];
+  int secondaryOffset = 0;
+  String secondaryName = '';
+  String? _secondaryId;
+  SubtitleMatchReason? matchReason;
+  List<SubtitleCue>? _primary;
+  void _syncSecondary() {
+    final enabled = _settings?.bilingualSubtitles ?? false;
+    if (identical(cues, _primary) && enabled == _bilingual) return;
+    _primary = cues;
+    _bilingual = enabled;
+    final generation = ++_secondaryGeneration;
+    secondaryCues = const [];
+    secondaryName = '';
+    secondaryOffset = 0;
+    _secondaryId = null;
+    if (enabled && cues.isNotEmpty && _key != null) {
+      unawaited(_loadSecondary(_key!, generation));
+    }
+  }
+
+  Future<void> _loadSecondary(String k, int g) async {
+    final item = _currentItem!;
+    final primaryId = _matchedAttachmentId;
+    bool valid() => !_disposed && _key == k && g == _secondaryGeneration;
+    try {
+      final manual = await library.readDocument('secondarySubtitle:$k');
+      final cached =
+          manual ?? await library.readDocument('matchedSecondarySubtitle:$k');
+      if (!valid()) return;
+      if (cached is Map && (manual != null || cached['primary'] == primaryId)) {
+        if (cached['attachmentId'] != null &&
+            cached['attachmentId'] == primaryId) {
+          return;
+        }
+        secondaryCues = Subtitles.parse(cached['source'] as String);
+        secondaryName = cached['name'] as String;
+        secondaryOffset = cached['offsetMs'] as int? ?? 0;
+        _secondaryId = manual == null
+            ? cached['attachmentId'] as String?
+            : null;
+        _notify();
+        return;
+      }
+      if (primaryId == null || await _isOffline() || !valid()) return;
+      final index = await getTrackIndex(item.workId);
+      if (!valid()) return;
+      final primary = index.subtitles
+          .where((s) => s.attachmentId == primaryId)
+          .firstOrNull;
+      final audio = index.findAudio(
+        workId: item.workId,
+        hash: item.hash,
+        folderLabel: item.folderLabel,
+        title: item.title,
+      );
+      if (audio == null || primary == null) return;
+      final other = SubtitleMatcher.pair(index, audio, primary);
+      if (other == null) return;
+      final source = await _api.fetchSubtitle(other.node);
+      final parsed = Subtitles.parse(source);
+      final offsets = _parseSavedOffsets(
+        await library.readDocument('subtitleOffset:$k'),
+      );
+      if (!valid()) return;
+      final offset = offsets[other.attachmentId] ?? 0;
+      await library.writeDocument('matchedSecondarySubtitle:$k', {
+        'name': other.title,
+        'attachmentId': other.attachmentId,
+        'primary': primaryId,
+        'source': source,
+        'offsetMs': offset,
+      });
+      if (!valid()) return;
+      secondaryCues = parsed;
+      secondaryName = other.title;
+      secondaryOffset = offset;
+      _secondaryId = other.attachmentId;
+      _notify();
+    } catch (_) {
+      DiagnosticLogger.instance.log(DiagnosticEvent.subtitleError, error: true);
+    }
+  }
+
+  Future<void> setSecondary(String name, String source, {String? id}) async {
+    final k = _key;
+    if (k == null || id != null && id == _matchedAttachmentId) return;
+    final parsed = Subtitles.parse(source);
+    final g = ++_secondaryGeneration;
+    await library.writeDocument('secondarySubtitle:$k', {
+      'name': name,
+      'source': source,
+      'attachmentId': id,
+      'offsetMs': 0,
+    });
+    if (_key != k || g != _secondaryGeneration) return;
+    secondaryName = name;
+    secondaryCues = parsed;
+    secondaryOffset = 0;
+    _secondaryId = null;
+    _notify();
+  }
+
+  Future<void> setSecondaryOffset(int value) async {
+    final k = _key;
+    if (k == null) return;
+    final g = _secondaryGeneration;
+    final id = _secondaryId;
+    final doc = id == null
+        ? 'secondarySubtitle:$k'
+        : 'matchedSecondarySubtitle:$k';
+    final old = await library.readDocument(doc);
+    if (old is! Map || g != _secondaryGeneration) return;
+    await library.writeDocument(doc, {...old, 'offsetMs': value});
+    if (id != null) await _writeAttachmentOffset(k, id, value);
+    if (g == _secondaryGeneration) {
+      secondaryOffset = value;
+      _notify();
+    }
+  }
+
   void _settingsChanged() {
+    if ((_settings?.bilingualSubtitles ?? false) != _bilingual) _notify();
     final nextLang = _preferredLanguage();
     if (nextLang == _lastLanguage) return;
     _lastLanguage = nextLang;
@@ -244,6 +368,7 @@ class ListeningNotes extends ChangeNotifier {
   }
 
   void _clearSubtitleFields(SubtitleStatus nextStatus) {
+    matchReason = null;
     subtitleStatus = nextStatus;
     subtitleSource = SubtitleSource.none;
     manualOrigin = SubtitleManualOrigin.unknown;
@@ -375,7 +500,7 @@ class ListeningNotes extends ChangeNotifier {
         manualOrigin = origin;
         subtitleStatus = SubtitleStatus.loaded;
         subtitleError = null;
-        _matchedAttachmentId = null;
+        _matchedAttachmentId = rawManual['attachmentId'] as String?;
         _matchedLanguage = null;
         ambiguousCandidates = const [];
         _notify();
@@ -461,6 +586,7 @@ class ListeningNotes extends ChangeNotifier {
       preferredLanguage: lang,
     );
 
+    matchReason = matchResult.reason;
     switch (matchResult.outcome) {
       case SubtitleMatchOutcome.noMatch:
         DiagnosticLogger.instance.log(DiagnosticEvent.subtitleMissing);
@@ -759,6 +885,7 @@ class ListeningNotes extends ChangeNotifier {
     if (!_isSubtitleCurrent(itemKey, generation)) return;
     await library.writeDocument('subtitle:$itemKey', {
       'name': attachment.title,
+      'attachmentId': attachment.attachmentId,
       'source': source,
       'offsetMs': 0,
       'origin': SubtitleManualOrigin.work.name,
@@ -772,7 +899,7 @@ class ListeningNotes extends ChangeNotifier {
       manualOrigin = SubtitleManualOrigin.work;
       subtitleStatus = SubtitleStatus.loaded;
       subtitleError = null;
-      _matchedAttachmentId = null;
+      _matchedAttachmentId = attachment.attachmentId;
       _matchedLanguage = null;
       ambiguousCandidates = const [];
       _notify();
@@ -786,6 +913,7 @@ class ListeningNotes extends ChangeNotifier {
     if (subtitleSource == SubtitleSource.manual) {
       await library.writeDocument('subtitle:$itemKey', {
         'name': subtitleName,
+        'attachmentId': ?_matchedAttachmentId,
         'source': _source,
         'offsetMs': value,
         if (manualOrigin != SubtitleManualOrigin.unknown)
@@ -865,7 +993,10 @@ class ListeningNotes extends ChangeNotifier {
   }
 
   void _notify() {
-    if (!_disposed) notifyListeners();
+    if (!_disposed) {
+      _syncSecondary();
+      notifyListeners();
+    }
   }
 
   @override

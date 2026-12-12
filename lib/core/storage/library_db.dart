@@ -480,7 +480,7 @@ class LibraryDb {
     }
     tables['documents'] = await txn.query(
       'documents',
-      where: "key LIKE 'bookmarks:%' OR key LIKE 'subtitle:%' OR key='savedFilters'",
+      where: "key LIKE 'bookmarks:%' OR key LIKE 'subtitle:%' OR key LIKE 'secondarySubtitle:%' OR key='savedFilters'",
     );
     return jsonEncode({
       'format': 'mimori-library',
@@ -568,6 +568,7 @@ class LibraryDb {
         final key = row['key'] as String;
         if (key != 'savedFilters' &&
             !key.startsWith('bookmarks:') &&
+            !key.startsWith('secondarySubtitle:') &&
             !key.startsWith('subtitle:')) {
           throw const FormatException('备份包含不支持的数据');
         }
@@ -575,8 +576,9 @@ class LibraryDb {
         if (key == 'savedFilters') {
           if (value is! Map ||
               value['schemaVersion'] != 1 ||
-              value['items'] is! List)
+              value['items'] is! List) {
             continue;
+          }
           final existing = await txn.query(
             'documents',
             where: 'key=?',
@@ -594,8 +596,9 @@ class LibraryDb {
                 item['name'] is! String ||
                 item['tags'] is! List ||
                 item['vas'] is! List ||
-                item['circles'] is! List)
+                item['circles'] is! List) {
               continue;
+            }
             merged.putIfAbsent(
               jsonEncode([item['tags'], item['vas'], item['circles']]),
               () => item,
@@ -657,7 +660,7 @@ class LibraryDb {
     final rows = await _db.query(
       'documents',
       columns: ['value'],
-      where: "key LIKE 'matchedSubtitle:%'",
+      where: "key LIKE 'matchedSubtitle:%' OR key LIKE 'matchedSecondarySubtitle:%'",
     );
     var textBytes = 0;
     for (final row in rows) {
@@ -680,13 +683,13 @@ class LibraryDb {
     final rows = await txn.query(
       'documents',
       columns: ['key', 'value'],
-      where: "key LIKE 'matchedSubtitle:%'",
+      where: "key LIKE 'matchedSubtitle:%' OR key LIKE 'matchedSecondarySubtitle:%'",
     );
     if (rows.isEmpty) return 0;
 
     for (final row in rows) {
       final key = row['key'] as String;
-      final trackKey = key.substring('matchedSubtitle:'.length);
+      final trackKey = key.substring(key.indexOf(':') + 1);
       final raw = row['value'];
       if (raw is! String) continue;
       Object? decoded;
@@ -731,7 +734,10 @@ class LibraryDb {
       await _writeDocument(txn, offsetKey, offsets);
     }
 
-    return txn.delete('documents', where: "key LIKE 'matchedSubtitle:%'");
+    return txn.delete(
+      'documents',
+      where: "key LIKE 'matchedSubtitle:%' OR key LIKE 'matchedSecondarySubtitle:%'",
+    );
   });
 
   // ---------------------------------------------------------------------------

@@ -347,15 +347,23 @@ class _PlayerSubtitleViewState extends State<PlayerSubtitleView> {
                   },
                   child: ListView.builder(
                     controller: _scroll,
-                    padding: EdgeInsets.fromLTRB(
-                      12,
-                      12,
-                      12,
-                      _follow ? 16 : 56,
-                    ),
+                    padding: EdgeInsets.fromLTRB(12, 12, 12, _follow ? 16 : 56),
                     itemCount: cues.length,
                     itemBuilder: (context, i) {
                       final cue = cues[i];
+                      final second = notes.secondaryCues;
+                      final current = Subtitles.activeIndex(
+                        second,
+                        posMs,
+                        offsetMs: notes.secondaryOffset,
+                      );
+                      final translation = i == active
+                          ? (current < 0 ? '' : second[current].text)
+                          : Subtitles.overlap(
+                              second,
+                              cue,
+                              notes.offsetMs - notes.secondaryOffset,
+                            );
                       if (cue.text.isEmpty) {
                         return const SizedBox.shrink();
                       }
@@ -419,6 +427,16 @@ class _PlayerSubtitleViewState extends State<PlayerSubtitleView> {
                                                 ),
                                         ),
                                   ),
+                                  if (translation.isNotEmpty)
+                                    Text(
+                                      translation,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
                                 ],
                               ),
                             ),

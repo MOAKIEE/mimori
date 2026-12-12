@@ -9,6 +9,7 @@ import '../core/models/subtitle_matcher.dart';
 import '../core/utils/formatters.dart';
 import '../l10n/app_localizations.dart';
 import '../state/library_state.dart';
+import '../state/settings_state.dart';
 import '../state/listening_notes.dart';
 import '../state/player_state.dart';
 import '../widgets/common.dart';
@@ -84,7 +85,10 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
     );
   }
 
-  Future<void> _importLocal(ListeningNotes notes) async {
+  Future<void> _importLocal(
+    ListeningNotes notes, {
+    bool secondary = false,
+  }) async {
     final tooLargeMsg = L10n.of(context)('notes.tooLarge');
     final key = notes.key;
     final file = await FilePicker.pickFile(
@@ -100,6 +104,7 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
     );
     if (source == null) return;
     if (key != notes.key) return;
+    if (secondary) return notes.setSecondary(file.name, source);
     await notes.importSubtitle(
       file.name,
       source,
@@ -107,7 +112,10 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
     );
   }
 
-  Future<void> _pickWorkSubtitle(ListeningNotes notes) async {
+  Future<void> _pickWorkSubtitle(
+    ListeningNotes notes, {
+    bool secondary = false,
+  }) async {
     final player = context.read<PlayerState>();
     final item = player.currentItem;
     if (item == null) return;
@@ -158,6 +166,13 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
       await ApiClient.instance.subtitleOptions(selected.node),
     );
     if (text != null && key == notes.key) {
+      if (secondary) {
+        return notes.setSecondary(
+          selected.title,
+          text,
+          id: selected.attachmentId,
+        );
+      }
       await notes.selectWorkSubtitle(selected, decoded: text);
     }
   }
@@ -539,6 +554,62 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
               ),
             ),
           ),
+        if (notes.subtitleSource == SubtitleSource.auto &&
+            notes.matchReason != null)
+          Text(l(notes.matchReason!.name)),
+        if (context.watch<SettingsState?>() case final settings?) ...[
+          SwitchListTile(
+            title: Text(l('bilingual')),
+            value: settings.bilingualSubtitles,
+            onChanged: (v) => settings.bilingualSubtitles = v,
+          ),
+          if (settings.bilingualSubtitles)
+            ExpansionTile(
+              title: Text(l('secondary')),
+              subtitle: Text(notes.secondaryName),
+              children: [
+                Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _run(
+                              () => _pickWorkSubtitle(notes, secondary: true),
+                            ),
+                      child: Text(l('notes.onlineSubtitle')),
+                    ),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _run(
+                              () => _importLocal(notes, secondary: true),
+                            ),
+                      child: Text(l('notes.importLocal')),
+                    ),
+                    if (notes.secondaryCues.isNotEmpty) ...[
+                      IconButton(
+                        onPressed: () => _run(
+                          () => notes.setSecondaryOffset(
+                            notes.secondaryOffset - 500,
+                          ),
+                        ),
+                        icon: const Icon(Icons.remove),
+                      ),
+                      Text('${notes.secondaryOffset} ms'),
+                      IconButton(
+                        onPressed: () => _run(
+                          () => notes.setSecondaryOffset(
+                            notes.secondaryOffset + 500,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+        ],
         AppGroupCard(
           child: ExpansionTile(
             key: ValueKey(

@@ -102,6 +102,35 @@ class Subtitles {
       .replaceAll('&amp;', '&')
       .trim();
 
+  static String overlap(List<SubtitleCue> other, SubtitleCue cue, int delta) {
+    final start = cue.startMs + delta, end = cue.endMs + delta;
+    int low = 0, high = other.length;
+    while (low < high) {
+      final mid = (high + low) ~/ 2;
+      if (other[mid].startMs < start) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    var best = 0, text = '';
+    for (
+      var i = low > 0 ? low - 1 : 0;
+      i < other.length && other[i].startMs < end;
+      i++
+    ) {
+      final t = other[i];
+      final shared =
+          (t.endMs < end ? t.endMs : end) -
+          (t.startMs > start ? t.startMs : start);
+      if (shared > best && t.text.isNotEmpty) {
+        best = shared;
+        text = t.text;
+      }
+    }
+    return text;
+  }
+
   static int activeIndex(
     List<SubtitleCue> cues,
     int positionMs, {

@@ -56,8 +56,6 @@ class _DetailTestLibrary extends DownloadLibrary {
   @override
   Future<Object?> readDocument(String key) async => null;
 
-  @override
-  Future<List<String>> resumable(int id) async => [];
 
   @override
   bool isFavorite(int workId) => false;

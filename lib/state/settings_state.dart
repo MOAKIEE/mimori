@@ -161,6 +161,12 @@ class SettingsState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get bilingualSubtitles => _prefs.bilingualSubtitles;
+  set bilingualSubtitles(bool v) {
+    _prefs.bilingualSubtitles = v;
+    notifyListeners();
+  }
+
   bool get preferLowQuality => _prefs.preferLowQuality;
 
   set preferLowQuality(bool v) {

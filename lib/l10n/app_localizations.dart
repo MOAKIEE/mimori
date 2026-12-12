@@ -56,6 +56,12 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 // =============================================================================
 
 const Map<String, String> _zh = {
+  'preferredLanguage': '优先语言匹配',
+  'chapterNumber': '章节号匹配',
+  'groupStem': '跨目录文件名匹配',
+  'exactStem': '同目录文件名匹配',
+  'secondary': '次字幕',
+  'bilingual': '双语字幕',
   'unreachable': '不可达',
   'resetRoutes': '重置冷却',
   'testRoutes': '测试线路',
@@ -441,6 +447,12 @@ const Map<String, String> _zh = {
 // =============================================================================
 
 const Map<String, String> _ja = {
+  'preferredLanguage': '優先言語の一致',
+  'chapterNumber': 'チャプター番号の一致',
+  'groupStem': '別フォルダの同名ファイル',
+  'exactStem': '同じフォルダの同名ファイル',
+  'secondary': '副字幕',
+  'bilingual': '二言語字幕',
   'unreachable': '接続不可',
   'resetRoutes': '待機を解除',
   'testRoutes': '接続テスト',
@@ -829,6 +841,12 @@ const Map<String, String> _ja = {
 // =============================================================================
 
 const Map<String, String> _en = {
+  'preferredLanguage': 'Preferred language',
+  'chapterNumber': 'Matching chapter number',
+  'groupStem': 'Matching filename across folders',
+  'exactStem': 'Same folder and filename',
+  'secondary': 'Secondary subtitles',
+  'bilingual': 'Bilingual subtitles',
   'unreachable': 'Unavailable',
   'resetRoutes': 'Reset cooldown',
   'testRoutes': 'Test routes',

@@ -220,6 +220,8 @@ class AppPrefs {
       _sp.setBool('mediaNotificationPrivacy', v);
   bool get secureScreen => _sp.getBool('secureScreen') ?? false;
   set secureScreen(bool v) => _sp.setBool('secureScreen', v);
+  bool get bilingualSubtitles => _sp.getBool('bilingualSubtitles') ?? false;
+  set bilingualSubtitles(bool v) => _sp.setBool('bilingualSubtitles', v);
   bool get preferLowQuality => _sp.getBool(_kLowQuality) ?? false;
 
   set preferLowQuality(bool v) => _sp.setBool(_kLowQuality, v);

@@ -16,7 +16,8 @@ class LibraryState extends ChangeNotifier {
       _db.readDocuments(keys);
   Future<void> writeDocument(String key, Object? value) => _serial(() async {
     await _db.writeDocument(key, value);
-    if (key.startsWith('matchedSubtitle:')) {
+    if (key.startsWith('matchedSubtitle:') ||
+        key.startsWith('matchedSecondarySubtitle:')) {
       _autoSubtitleCacheStats = await _db.autoSubtitleCacheStats();
       notifyListeners();
     }

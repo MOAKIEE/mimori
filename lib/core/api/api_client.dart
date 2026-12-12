@@ -222,8 +222,9 @@ class ApiClient {
   }
 
   bool _isRetryable(DioException e) {
-    if (e.response?.statusCode case final code?)
+    if (e.response?.statusCode case final code?) {
       return code >= 500 && code < 600;
+    }
     switch (e.type) {
       case DioExceptionType.connectionError:
       case DioExceptionType.connectionTimeout:

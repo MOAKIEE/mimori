@@ -16,6 +16,13 @@ TrackNode _sub(String title, {String? hash}) => TrackNode(
 );
 
 void main() {
+  test('pair only different languages within the same chapter',(){
+    final index=WorkTrackIndex.fromNodes(1,[_audio('01.mp3'),_sub('01.ja.lrc'),_sub('01.zh.lrc'),_sub('02.zh.lrc')]);
+    final audio=index.audioTracks.single;
+    final primary=SubtitleMatcher.match(index:index,audio:audio,preferredLanguage:'ja');
+    expect(primary.reason,SubtitleMatchReason.preferredLanguage);
+    expect(SubtitleMatcher.pair(index,audio,primary.attachment!)?.title,'01.zh.lrc');
+  });
   group('SubtitleMatcher design table examples', () {
     test('matches same-directory same-name chapter LRC', () {
       final index = WorkTrackIndex.fromNodes(1, [

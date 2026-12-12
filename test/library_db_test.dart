@@ -21,6 +21,19 @@ void main() {
     expect(await db.resumable(2), isEmpty);
     await db.close();
   });
+  test('manual secondary survives export and auto-cache cleanup', () async {
+    final db = await LibraryDb.open(path: inMemoryDatabasePath);
+    await db.writeDocument('secondarySubtitle:1:a', {'source':'local','offsetMs':300});
+    await db.writeDocument('matchedSecondarySubtitle:1:b', {'source':'auto','offsetMs':500,'attachmentId':'b'});
+    final backup = await db.exportBackup();
+    expect(backup, isNot(contains('matchedSecondarySubtitle')));
+    expect(await db.clearAutoSubtitleCache(), 1);
+    expect(await db.readDocument('subtitleOffset:1:b'), {'b':500});
+    await db.writeDocument('secondarySubtitle:1:a', null);
+    await db.importBackup(backup);
+    expect(await db.readDocument('secondarySubtitle:1:a'), {'source':'local','offsetMs':300});
+    await db.close();
+  });
   test('facets merge once and legacy backups remain readable', () async {
     final db = await LibraryDb.open(path: inMemoryDatabasePath);
     await db.follow('va', 'a', 'A', true);

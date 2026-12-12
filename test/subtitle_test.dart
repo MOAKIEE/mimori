@@ -3,6 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mimori/core/models/subtitle.dart';
 
 void main() {
+  test('independent offsets select by overlap and active time', () {
+    const other = [SubtitleCue(0, 800, 'a'), SubtitleCue(800, 2200, 'b')];
+    const cue = SubtitleCue(0, 1200, 'x');
+    expect(Subtitles.overlap(other, cue, 0), 'a');
+    expect(Subtitles.overlap(other, cue, 500), 'b');
+    expect(Subtitles.activeIndex(other, 900, offsetMs: 200), 0);
+  });
   test('BOMs, broken UTF-16 and cue limit', () async {
     for (final b in [
       [239, 187, 191, 228, 184, 173],

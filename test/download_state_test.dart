@@ -19,6 +19,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DownloadLibrary extends ChangeNotifier implements LibraryState {
+  @override
+  Future<List<String>> resumable(int id) async => [];
   final rows = <DownloadRow>[];
   int _nextId = 1;
   @override

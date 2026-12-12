@@ -94,19 +94,31 @@ class WorkTrackIndex {
 
 enum SubtitleMatchOutcome { matched, ambiguous, noMatch }
 
+enum SubtitleMatchReason {
+  exactStem,
+  groupStem,
+  chapterNumber,
+  preferredLanguage,
+}
+
 class SubtitleMatchResult {
+  final SubtitleMatchReason? reason;
   const SubtitleMatchResult._({
     required this.outcome,
+    this.reason,
     this.attachment,
     this.candidates = const [],
   });
 
-  const SubtitleMatchResult.matched(SubtitleAttachment attachment)
-    : this._(
-        outcome: SubtitleMatchOutcome.matched,
-        attachment: attachment,
-        candidates: const [],
-      );
+  const SubtitleMatchResult.matched(
+    SubtitleAttachment attachment, [
+    SubtitleMatchReason? reason,
+  ]) : this._(
+         outcome: SubtitleMatchOutcome.matched,
+         reason: reason,
+         attachment: attachment,
+         candidates: const [],
+       );
 
   const SubtitleMatchResult.ambiguous(List<SubtitleAttachment> candidates)
     : this._(outcome: SubtitleMatchOutcome.ambiguous, candidates: candidates);
@@ -126,6 +138,32 @@ enum _SubtitleLang { zhHans, zhHant, zh, ja, en, ko }
 class SubtitleMatcher {
   /// Increment whenever matching rules change so cached auto-matches re-evaluate.
   static const int ruleVersion = 1;
+
+  static SubtitleAttachment? pair(
+    WorkTrackIndex index,
+    AudioTrack audio,
+    SubtitleAttachment primary,
+  ) {
+    final lang = _analyzeSubtitle(primary).language;
+    if (lang == null) return null;
+    bool chinese(_SubtitleLang v) => v.name.startsWith('zh');
+    final other = index.subtitles.where((s) {
+      final l = _analyzeSubtitle(s).language;
+      return s.attachmentId != primary.attachmentId &&
+          l != null &&
+          l != lang &&
+          !(chinese(lang) && chinese(l));
+    }).toList();
+    return match(
+      index: WorkTrackIndex(
+        workId: index.workId,
+        audioTracks: index.audioTracks,
+        subtitles: other,
+      ),
+      audio: audio,
+      preferredLanguage: chinese(lang) ? 'ja' : 'zh-hans',
+    ).attachment;
+  }
 
   static SubtitleMatchResult match({
     required WorkTrackIndex index,
@@ -155,7 +193,11 @@ class SubtitleMatcher {
           sub,
     ];
     if (tier1.isNotEmpty) {
-      return _resolveCandidates(tier1, preferredLanguage);
+      return _resolveCandidates(
+        tier1,
+        preferredLanguage,
+        SubtitleMatchReason.exactStem,
+      );
     }
 
     // Tier 2: Same semantic group directory (stripping format/subtitle/language wrapper folders)
@@ -168,7 +210,11 @@ class SubtitleMatcher {
           sub,
     ];
     if (tier2.isNotEmpty) {
-      return _resolveCandidates(tier2, preferredLanguage);
+      return _resolveCandidates(
+        tier2,
+        preferredLanguage,
+        SubtitleMatchReason.groupStem,
+      );
     }
 
     // Tier 3: Unique matching chapter number within the same semantic group.
@@ -202,7 +248,11 @@ class SubtitleMatcher {
         }
       }
       if (tier3.isNotEmpty) {
-        return _resolveCandidates(tier3, preferredLanguage);
+        return _resolveCandidates(
+          tier3,
+          preferredLanguage,
+          SubtitleMatchReason.chapterNumber,
+        );
       }
     }
 
@@ -212,10 +262,11 @@ class SubtitleMatcher {
   static SubtitleMatchResult _resolveCandidates(
     List<_AnalyzedSubtitle> candidates,
     String preferredLanguage,
+    SubtitleMatchReason reason,
   ) {
     if (candidates.isEmpty) return const SubtitleMatchResult.noMatch();
     if (candidates.length == 1) {
-      return SubtitleMatchResult.matched(candidates.single.attachment);
+      return SubtitleMatchResult.matched(candidates.single.attachment, reason);
     }
 
     final pref = preferredLanguage.toLowerCase();
@@ -235,7 +286,10 @@ class SubtitleMatcher {
     }
 
     if (best.length == 1) {
-      return SubtitleMatchResult.matched(best.single.attachment);
+      return SubtitleMatchResult.matched(
+        best.single.attachment,
+        SubtitleMatchReason.preferredLanguage,
+      );
     }
     return SubtitleMatchResult.ambiguous(
       best.map((e) => e.attachment).toList(),
@@ -403,15 +457,11 @@ String _toHalfWidthLower(String input) {
 
 String _normalizeSegmentText(String raw) {
   final half = _toHalfWidthLower(raw);
-  return _normalizeLeadingZeros(
-    half.replaceAll(RegExp(r'\s+'), ' ').trim(),
-  );
+  return _normalizeLeadingZeros(half.replaceAll(RegExp(r'\s+'), ' ').trim());
 }
 
-String _normalizeLeadingZeros(String input) => input.replaceAllMapped(
-  RegExp(r'(?<![0-9])0+([0-9]+)'),
-  (m) => m[1]!,
-);
+String _normalizeLeadingZeros(String input) =>
+    input.replaceAllMapped(RegExp(r'(?<![0-9])0+([0-9]+)'), (m) => m[1]!);
 
 /// Format-only tokens that can be stripped from directory names when grouping.
 const Set<String> _formatFolderTokens = {
@@ -682,9 +732,9 @@ _StemInfo _parseFilenameStem(
     }
   }
 
-  final tokens = _tokenizePreservingLocales(
-    working,
-  ).map(_normalizeLeadingZeros).toList();
+  final tokens = _tokenizePreservingLocales(working)
+      .map(_normalizeLeadingZeros)
+      .toList();
   final normalizedStem = tokens.join(' ');
 
   final chapter = _extractChapterAndTitle(working);
@@ -758,9 +808,9 @@ _ChapterExtraction _extractChapterAndTitle(String halfLowerStem) {
         final rest = m.groupCount >= 3
             ? (m[2] ?? m[3] ?? '')
             : (m.groupCount >= 2 ? (m[2] ?? '') : '');
-        final titleTokens = _tokenizePreservingLocales(
-          rest,
-        ).map(_normalizeLeadingZeros).toList();
+        final titleTokens = _tokenizePreservingLocales(rest)
+            .map(_normalizeLeadingZeros)
+            .toList();
         return _ChapterExtraction(
           number: numValue,
           descriptiveTitle: titleTokens.join(' '),
@@ -770,9 +820,10 @@ _ChapterExtraction _extractChapterAndTitle(String halfLowerStem) {
   }
 
   return _ChapterExtraction(
-    descriptiveTitle: _tokenizePreservingLocales(
-      trimmed,
-    ).map(_normalizeLeadingZeros).toList().join(' '),
+    descriptiveTitle: _tokenizePreservingLocales(trimmed)
+        .map(_normalizeLeadingZeros)
+        .toList()
+        .join(' '),
   );
 }
 
