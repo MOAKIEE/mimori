@@ -581,30 +581,69 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
     final l = L10n.of(context);
     final f = await showModalBottomSheet<FolderCandidate>(
       context: context,
-      builder: (c) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              title: Text(l('folder')),
-              trailing: IconButton(
-                icon: const Icon(Icons.restore),
-                onPressed: () {
-                  Navigator.pop(c);
-                  setState(() => _remembered = null);
-                  lib.writeDocument('workFolder:$id', null);
-                },
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (c) {
+        final theme = Theme.of(c);
+        final scheme = theme.colorScheme;
+        final candidates = [...plan.selectedFolders, ...plan.alternatives];
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 12),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l('folder'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: l('common.reset'),
+                      icon: const Icon(Icons.restore_rounded),
+                      onPressed: () {
+                        Navigator.pop(c);
+                        setState(() => _remembered = null);
+                        lib.writeDocument('workFolder:$id', null);
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
-            for (final f in [...plan.selectedFolders, ...plan.alternatives])
-              ListTile(
-                title: Text(f.label.isEmpty ? '/' : f.label),
-                subtitle: Text('${f.format} · ${f.tracks.length}'),
-                onTap: () => Navigator.pop(c, f),
-              ),
-          ],
-        ),
-      ),
+              const Divider(height: 1),
+              for (final f in candidates)
+                ListTile(
+                  leading: Icon(
+                    plan.selectedFolders.contains(f)
+                        ? Icons.folder_rounded
+                        : Icons.folder_outlined,
+                    color: plan.selectedFolders.contains(f)
+                        ? scheme.primary
+                        : null,
+                  ),
+                  title: Text(
+                    f.label.isEmpty ? '/' : f.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${f.format.toUpperCase()} · ${l('detail.trackCount', {'n': f.tracks.length})}',
+                  ),
+                  trailing: plan.selectedFolders.contains(f)
+                      ? Icon(Icons.check_rounded, color: scheme.primary)
+                      : null,
+                  onTap: () => Navigator.pop(c, f),
+                ),
+            ],
+          ),
+        );
+      },
     );
     if (f == null || !mounted || id != _work.id) return;
     setState(() => _remembered = f.path);
@@ -860,32 +899,45 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
           ),
           if (_flatTracks.isNotEmpty)
             SliverToBoxAdapter(
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  if (_resume != null)
-                    TextButton(
-                      onPressed: () => _playAll(),
-                      child: Text(
-                        l(
-                          settings.smartPlaybackEnabled
-                              ? 'smart'
-                              : 'action.play',
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_resume != null)
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () => _playAll(),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                        label: Text(
+                          l(
+                            settings.smartPlaybackEnabled
+                                ? 'smart'
+                                : 'action.play',
+                          ),
                         ),
                       ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: _choose,
+                      icon: const Icon(Icons.folder_open, size: 18),
+                      label: Text(
+                        plan.selectedFolders.isEmpty
+                            ? l('folder')
+                            : plan.selectedFolders
+                                  .map((f) => f.label.isEmpty ? '/' : f.label)
+                                  .join(' + '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  TextButton.icon(
-                    onPressed: _choose,
-                    icon: const Icon(Icons.folder_open),
-                    label: Text(
-                      plan.selectedFolders.isEmpty
-                          ? l('folder')
-                          : plan.selectedFolders
-                                .map((f) => f.label.isEmpty ? '/' : f.label)
-                                .join(' + '),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           if (_work.tags.isNotEmpty)
