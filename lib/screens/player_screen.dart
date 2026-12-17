@@ -695,6 +695,8 @@ class _BottomActions extends StatelessWidget {
                       title: Text(l('sleepStart')),
                       subtitle: Text(
                         '${player.queue[point.index].title} · ${Fmt.position(point.position)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       onTap: () {
                         Navigator.pop(sheetContext);

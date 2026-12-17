@@ -447,7 +447,12 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${l('notes.source')}：${_sourceLabel(notes, l)}',
+                            [
+                              '${l('notes.source')}：${_sourceLabel(notes, l)}',
+                              if (notes.subtitleSource == SubtitleSource.auto &&
+                                  notes.matchReason != null)
+                                l(notes.matchReason!.name),
+                            ].join(' · '),
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
@@ -554,62 +559,131 @@ class _ListeningToolsScreenState extends State<ListeningToolsScreen> {
               ),
             ),
           ),
-        if (notes.subtitleSource == SubtitleSource.auto &&
-            notes.matchReason != null)
-          Text(l(notes.matchReason!.name)),
-        if (context.watch<SettingsState?>() case final settings?) ...[
-          SwitchListTile(
-            title: Text(l('bilingual')),
-            value: settings.bilingualSubtitles,
-            onChanged: (v) => settings.bilingualSubtitles = v,
-          ),
-          if (settings.bilingualSubtitles)
-            ExpansionTile(
-              title: Text(l('secondary')),
-              subtitle: Text(notes.secondaryName),
+        if (context.watch<SettingsState?>() case final settings?)
+          AppGroupCard(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Column(
               children: [
-                Wrap(
-                  children: [
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(
-                              () => _pickWorkSubtitle(notes, secondary: true),
-                            ),
-                      child: Text(l('notes.onlineSubtitle')),
-                    ),
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(
-                              () => _importLocal(notes, secondary: true),
-                            ),
-                      child: Text(l('notes.importLocal')),
-                    ),
-                    if (notes.secondaryCues.isNotEmpty) ...[
-                      IconButton(
-                        onPressed: () => _run(
-                          () => notes.setSecondaryOffset(
-                            notes.secondaryOffset - 500,
-                          ),
-                        ),
-                        icon: const Icon(Icons.remove),
-                      ),
-                      Text('${notes.secondaryOffset} ms'),
-                      IconButton(
-                        onPressed: () => _run(
-                          () => notes.setSecondaryOffset(
-                            notes.secondaryOffset + 500,
-                          ),
-                        ),
-                        icon: const Icon(Icons.add),
-                      ),
-                    ],
-                  ],
+                SwitchListTile(
+                  secondary: const Icon(Icons.translate_rounded),
+                  title: Text(l('bilingual')),
+                  value: settings.bilingualSubtitles,
+                  onChanged: (v) => settings.bilingualSubtitles = v,
                 ),
+                if (settings.bilingualSubtitles) ...[
+                  const Divider(indent: 56, endIndent: 16, height: 1),
+                  ExpansionTile(
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    leading: const Icon(Icons.subtitles_outlined),
+                    title: Text(
+                      l('secondary'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    subtitle: notes.secondaryName.isEmpty
+                        ? null
+                        : Text(
+                            notes.secondaryName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: _busy
+                                ? null
+                                : () => _run(
+                                    () => _pickWorkSubtitle(
+                                      notes,
+                                      secondary: true,
+                                    ),
+                                  ),
+                            icon: const Icon(
+                              Icons.cloud_download_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l('notes.onlineSubtitle')),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () => _run(
+                                    () => _importLocal(notes, secondary: true),
+                                  ),
+                            icon: const Icon(
+                              Icons.folder_open_rounded,
+                              size: 18,
+                            ),
+                            label: Text(l('notes.importLocal')),
+                          ),
+                        ],
+                      ),
+                      if (notes.secondaryCues.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          alignment: WrapAlignment.start,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            IconButton(
+                              tooltip: '-0.5s',
+                              onPressed: _busy
+                                  ? null
+                                  : () => _run(
+                                      () => notes.setSecondaryOffset(
+                                        notes.secondaryOffset - 500,
+                                      ),
+                                    ),
+                              icon: const Icon(
+                                Icons.remove_circle_outline_rounded,
+                              ),
+                            ),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 56),
+                              child: Text(
+                                '${notes.secondaryOffset > 0 ? '+' : ''}${(notes.secondaryOffset / 1000).toStringAsFixed(1)}s',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: '+0.5s',
+                              onPressed: _busy
+                                  ? null
+                                  : () => _run(
+                                      () => notes.setSecondaryOffset(
+                                        notes.secondaryOffset + 500,
+                                      ),
+                                    ),
+                              icon: const Icon(
+                                Icons.add_circle_outline_rounded,
+                              ),
+                            ),
+                            if (notes.secondaryOffset != 0)
+                              TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _run(
+                                        () => notes.setSecondaryOffset(0),
+                                      ),
+                                child: Text(l('common.reset')),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ],
             ),
-        ],
+          ),
         AppGroupCard(
           child: ExpansionTile(
             key: ValueKey(

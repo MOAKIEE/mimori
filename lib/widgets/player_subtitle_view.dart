@@ -427,16 +427,19 @@ class _PlayerSubtitleViewState extends State<PlayerSubtitleView> {
                                                 ),
                                         ),
                                   ),
-                                  if (translation.isNotEmpty)
+                                  if (translation.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
                                     Text(
                                       translation,
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall
                                           ?.copyWith(
+                                            height: 1.35,
                                             color: scheme.onSurfaceVariant,
                                           ),
                                     ),
+                                  ],
                                 ],
                               ),
                             ),
