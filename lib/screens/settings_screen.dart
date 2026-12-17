@@ -129,16 +129,20 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(indent: 56, endIndent: 16),
                 SwitchListTile(
+                  secondary: const Icon(Icons.notifications_off_outlined),
                   title: Text(l('mediaPrivacy')),
                   value: settings.mediaNotificationPrivacy,
                   onChanged: (v) => settings.mediaNotificationPrivacy = v,
                 ),
+                const Divider(indent: 56, endIndent: 16),
                 SwitchListTile(
+                  secondary: const Icon(Icons.phonelink_lock_rounded),
                   title: Text(l('secure')),
                   subtitle: Text(l('secureHint')),
                   value: settings.secureScreen,
                   onChanged: (v) => settings.secureScreen = v,
                 ),
+                const Divider(indent: 56, endIndent: 16),
                 SwitchListTile(
                   secondary: const Icon(Icons.blur_on_rounded),
                   title: Text(l('settings.blurNsfw')),
@@ -170,36 +174,48 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 SwitchListTile(
+                  secondary: const Icon(Icons.auto_awesome_outlined),
                   title: Text(l('smart')),
                   value: settings.smartPlaybackEnabled,
                   onChanged: (v) => settings.smartPlaybackEnabled = v,
                 ),
+                const Divider(indent: 56, endIndent: 16),
                 ListTile(
-                  title: Text(l(settings.sePreference)),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (v) => settings.sePreference = v,
-                    itemBuilder: (_) => [
+                  leading: const Icon(Icons.graphic_eq_rounded),
+                  title: Text(l('sePreference')),
+                  subtitle: Text(l(settings.sePreference)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _pickChoiceSheet(
+                    context,
+                    title: l('sePreference'),
+                    current: settings.sePreference,
+                    options: [
                       for (final v in ['any', 'withSe', 'withoutSe'])
-                        PopupMenuItem(value: v, child: Text(l(v))),
+                        (value: v, label: l(v)),
                     ],
+                    onSelected: (v) => settings.sePreference = v,
                   ),
                 ),
+                const Divider(indent: 56, endIndent: 16),
                 ListTile(
+                  leading: const Icon(Icons.audio_file_outlined),
                   title: Text(l('formats')),
                   subtitle: Text(settings.formatPreference),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (v) => settings.formatPreference = v,
-                    itemBuilder: (_) => [
-                      for (final v in [
-                        'mp3,flac,wav',
-                        'flac,wav,mp3',
-                        'wav,flac,mp3',
-                        'm4a,mp3,flac,wav',
-                      ])
-                        PopupMenuItem(value: v, child: Text(v)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _pickChoiceSheet(
+                    context,
+                    title: l('formats'),
+                    current: settings.formatPreference,
+                    options: const [
+                      (value: 'mp3,flac,wav', label: 'mp3,flac,wav'),
+                      (value: 'flac,wav,mp3', label: 'flac,wav,mp3'),
+                      (value: 'wav,flac,mp3', label: 'wav,flac,mp3'),
+                      (value: 'm4a,mp3,flac,wav', label: 'm4a,mp3,flac,wav'),
                     ],
+                    onSelected: (v) => settings.formatPreference = v,
                   ),
                 ),
+                const Divider(indent: 56, endIndent: 16),
                 SwitchListTile(
                   secondary: const Icon(Icons.data_saver_on_rounded),
                   title: Text(l('player.lowQuality')),
@@ -299,6 +315,7 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.bug_report_outlined),
                   title: Text(l('diagnostics')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -306,6 +323,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                const Divider(indent: 56, endIndent: 16),
                 ListTile(
                   leading: const Icon(Icons.system_update_rounded),
                   title: Text(l('settings.checkUpdate')),
@@ -584,6 +602,54 @@ class SettingsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _pickChoiceSheet(
+    BuildContext context, {
+    required String title,
+    required String current,
+    required List<({String value, String label})> options,
+    required ValueChanged<String> onSelected,
+  }) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            for (final opt in options)
+              ListTile(
+                leading: Icon(
+                  current == opt.value
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: current == opt.value
+                      ? Theme.of(sheetContext).colorScheme.primary
+                      : null,
+                ),
+                title: Text(opt.label),
+                onTap: () {
+                  onSelected(opt.value);
+                  Navigator.of(sheetContext).pop();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1014,12 +1080,14 @@ class _AppearanceSheet extends StatelessWidget {
                 onSelectionChanged: (s) => settings.themeMode = s.first,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(l('oled')),
               value: settings.pureBlackDark,
               onChanged: (v) => settings.pureBlackDark = v,
             ),
+            const SizedBox(height: 8),
             _RowLabel(l('settings.accent')),
             Wrap(
               spacing: 12,
@@ -1132,35 +1200,94 @@ class _RouteProbeState extends State<_RouteProbe> {
     final l = L10n.of(context);
     final api = ApiClient.instance;
     final h = api.health;
-    return Column(
-      children: [
-        Wrap(
-          children: [
-            TextButton(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      setState(() => busy = true);
-                      try {
-                        await api.probeRoutes();
-                      } finally {
-                        if (mounted) setState(() => busy = false);
-                      }
-                    },
-              child: Text(l(busy ? 'common.loading' : 'testRoutes')),
-            ),
-            TextButton(
-              onPressed: busy ? null : () => setState(h.reset),
-              child: Text(l('resetRoutes')),
+    final scheme = Theme.of(context).colorScheme;
+    final hasStats = [
+      for (int i = 0; i < ApiClient.baseUrls.length; i++)
+        if (h.errors.containsKey(i) || h.latencyMs.containsKey(i)) i,
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          setState(() => busy = true);
+                          try {
+                            await api.probeRoutes();
+                          } finally {
+                            if (mounted) setState(() => busy = false);
+                          }
+                        },
+                  icon: busy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.speed_rounded, size: 18),
+                  label: Text(l(busy ? 'common.loading' : 'testRoutes')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: busy ? null : () => setState(h.reset),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(l('resetRoutes')),
+              ),
+            ],
+          ),
+          if (hasStats.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                children: [
+                  for (final i in hasStats)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              Uri.parse(ApiClient.baseUrls[i]).host,
+                              style: Theme.of(context).textTheme.bodySmall,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            h.errors.containsKey(i)
+                                ? l('unreachable')
+                                : '${h.latencyMs[i]} ms',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: h.errors.containsKey(i)
+                                      ? scheme.error
+                                      : scheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
-        ),
-        for (int i = 0; i < ApiClient.baseUrls.length; i++)
-          if (h.errors.containsKey(i) || h.latencyMs.containsKey(i))
-            Text(
-              '${Uri.parse(ApiClient.baseUrls[i]).host} · ${h.errors.containsKey(i) ? l('unreachable') : "${h.latencyMs[i]} ms"}',
-            ),
-      ],
+        ],
+      ),
     );
   }
 }
