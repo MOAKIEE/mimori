@@ -11,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import '../state/auth_state.dart';
 import '../state/settings_state.dart';
 import '../state/work_feed.dart';
+import '../widgets/common.dart';
 import '../widgets/player_scaffold.dart';
 import '../widgets/work_grid.dart';
 import 'tag_picker_screen.dart';
@@ -328,6 +329,13 @@ class FollowingScreen extends StatefulWidget {
 }
 
 class _FollowingState extends State<FollowingScreen> {
+  IconData _iconFor(String kind) => switch (kind) {
+    'va' => Icons.record_voice_over_outlined,
+    'circle' => Icons.groups_outlined,
+    'tag' => Icons.sell_outlined,
+    _ => Icons.bookmark_outline_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final lib = context.read<LibraryState>();
@@ -343,73 +351,109 @@ class _FollowingState extends State<FollowingScreen> {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (rows.isEmpty) return Center(child: Text(l('common.noMore')));
+          if (rows.isEmpty) {
+            return EmptyView(
+              message: l('common.noMore'),
+              icon: widget.filters
+                  ? Icons.bookmark_border_rounded
+                  : Icons.star_border_rounded,
+            );
+          }
+          final kinds = widget.filters
+              ? ['filtersSaved']
+              : ['va', 'circle', 'tag'];
           return ListView(
+            padding: const EdgeInsets.only(top: 8, bottom: 24),
             children: [
-              for (final kind
-                  in widget.filters
-                      ? ['filtersSaved']
-                      : ['va', 'circle', 'tag']) ...[
-                if (!widget.filters) ListTile(title: Text(l(kind))),
-                for (final row in rows.where(
-                  (r) => widget.filters || r['kind'] == kind,
-                ))
-                  ListTile(
-                    title: Text('${row['display_name'] ?? row['name']}'),
-                    onTap: () async {
-                      final id = row['remote_id']?.toString();
-                      final query = widget.filters
-                          ? WorkQuery(
-                              tags: (row['tags'] as List)
-                                  .whereType<int>()
-                                  .toList(),
-                              vas: (row['vas'] as List)
-                                  .whereType<String>()
-                                  .toList(),
-                              circles: (row['circles'] as List)
-                                  .whereType<int>()
-                                  .toList(),
-                            )
-                          : null;
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => TagBrowseScreen(
-                            query: query,
-                            kind: widget.filters ? null : kind,
-                            remoteId: id,
-                            name: row['display_name'] as String?,
-                            initialTag: kind == 'tag'
-                                ? Tag(
-                                    id: int.parse(id!),
-                                    name: row['display_name'] as String,
-                                  )
-                                : null,
+              for (final kind in kinds) ...[
+                if (rows
+                    .where((r) => widget.filters || r['kind'] == kind)
+                    .toList()
+                    case final groupRows when groupRows.isNotEmpty) ...[
+                  if (!widget.filters)
+                    SectionHeader(title: l(kind), icon: _iconFor(kind)),
+                  AppGroupCard(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < groupRows.length; i++) ...[
+                          if (i > 0)
+                            const Divider(indent: 56, endIndent: 16, height: 1),
+                          Builder(
+                            builder: (context) {
+                              final row = groupRows[i];
+                              return ListTile(
+                                leading: Icon(_iconFor(kind), size: 20),
+                                title: Text(
+                                  '${row['display_name'] ?? row['name']}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: () async {
+                                  final id = row['remote_id']?.toString();
+                                  final query = widget.filters
+                                      ? WorkQuery(
+                                          tags: (row['tags'] as List)
+                                              .whereType<int>()
+                                              .toList(),
+                                          vas: (row['vas'] as List)
+                                              .whereType<String>()
+                                              .toList(),
+                                          circles: (row['circles'] as List)
+                                              .whereType<int>()
+                                              .toList(),
+                                        )
+                                      : null;
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => TagBrowseScreen(
+                                        query: query,
+                                        kind: widget.filters ? null : kind,
+                                        remoteId: id,
+                                        name: row['display_name'] as String?,
+                                        initialTag: kind == 'tag'
+                                            ? Tag(
+                                                id: int.parse(id!),
+                                                name:
+                                                    row['display_name']
+                                                        as String,
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                                trailing: IconButton(
+                                  icon: const Icon(Icons.remove_circle_outline),
+                                  onPressed: () async {
+                                    if (widget.filters) {
+                                      await lib.writeDocument('savedFilters', {
+                                        'schemaVersion': 1,
+                                        'items': rows
+                                            .where((e) => e != row)
+                                            .toList(),
+                                      });
+                                    } else {
+                                      await lib.follow(
+                                        kind,
+                                        row['remote_id'] as String,
+                                        '',
+                                        false,
+                                      );
+                                    }
+                                    if (mounted) setState(() {});
+                                  },
+                                ),
+                              );
+                            },
                           ),
-                        ),
-                      );
-                      if (mounted) setState(() {});
-                    },
-                    trailing: IconButton(
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () async {
-                        if (widget.filters) {
-                          await lib.writeDocument('savedFilters', {
-                            'schemaVersion': 1,
-                            'items': rows.where((e) => e != row).toList(),
-                          });
-                        } else {
-                          await lib.follow(
-                            kind,
-                            row['remote_id'] as String,
-                            '',
-                            false,
-                          );
-                        }
-                        if (mounted) setState(() {});
-                      },
+                        ],
+                      ],
                     ),
                   ),
+                ],
               ],
             ],
           );
