@@ -349,46 +349,111 @@ class _WorkDownloadGroup extends StatelessWidget {
                             ),
                           ],
                         ),
+                        FutureBuilder<Object?>(
+                          future: library.readDocument('trackCount:$workId'),
+                          builder: (context, snapshot) {
+                            final total = snapshot.data;
+                            if (total is! int) return const SizedBox.shrink();
+                            final done = rows.length >= total;
+                            final scheme = Theme.of(context).colorScheme;
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: done
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${l(done ? 'complete' : 'partial')} ${rows.length}/$total',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: done
+                                            ? scheme.onPrimaryContainer
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
                 ],
               ),
-              FutureBuilder<Object?>(
-                future: library.readDocument('trackCount:$workId'),
-                builder: (context, snapshot) {
-                  final total = snapshot.data;
-                  if (total is! int) return const SizedBox.shrink();
-                  return Text(
-                    '${l(rows.length >= total ? 'complete' : 'partial')} ${rows.length}/$total',
-                  );
-                },
-              ),
+              const SizedBox(height: 10),
               for (final folder in rows.map((r) => r.folderLabel).toSet())
-                ExpansionTile(
-                  title: Text(folder.isEmpty ? '/' : folder),
-                  children: [
-                    for (final r in rows.where((r) => r.folderLabel == folder))
-                      ListTile(
-                        title: Text(r.title),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _confirmDelete(context, [r.hash]),
+                Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: ExpansionTile(
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                    childrenPadding: const EdgeInsets.only(bottom: 4),
+                    leading: const Icon(Icons.folder_outlined, size: 18),
+                    title: Text(
+                      folder.isEmpty ? '/' : folder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    children: [
+                      const Divider(height: 1, indent: 12, endIndent: 12),
+                      for (final r in rows.where(
+                        (r) => r.folderLabel == folder,
+                      ))
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(
+                            left: 16,
+                            right: 4,
+                          ),
+                          title: Text(
+                            r.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 20),
+                            onPressed: () => _confirmDelete(context, [r.hash]),
+                          ),
+                        ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: TextButton.icon(
+                            onPressed: () => _confirmDelete(
+                              context,
+                              rows
+                                  .where((r) => r.folderLabel == folder)
+                                  .map((r) => r.hash),
+                            ),
+                            icon: const Icon(
+                              Icons.folder_delete_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l('download.deleteFolder')),
+                          ),
                         ),
                       ),
-                    TextButton.icon(
-                      onPressed: () => _confirmDelete(
-                        context,
-                        rows
-                            .where((r) => r.folderLabel == folder)
-                            .map((r) => r.hash),
-                      ),
-                      icon: const Icon(Icons.folder_delete_outlined),
-                      label: Text(l('common.delete')),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   FilledButton.tonalIcon(
