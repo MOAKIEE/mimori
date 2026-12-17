@@ -198,6 +198,7 @@ class BrowseController extends ChangeNotifier {
   Future<void> update(WorkQuery next, {bool reload = true}) async {
     if (!_showNsfw) next = next.copyWith(nsfw: false);
     final queryChanged =
+        (next.keyword?.trim() ?? '') != (_query.keyword?.trim() ?? '') ||
         next.order != _query.order ||
         next.sort != _query.sort ||
         next.tags.join(',') != _query.tags.join(',') ||

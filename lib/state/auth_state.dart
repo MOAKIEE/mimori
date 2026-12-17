@@ -90,6 +90,17 @@ class AuthState extends ChangeNotifier {
     return '#$id';
   }
 
+  /// 按 id 取供组合搜索使用的标签名，找不到时返回 `null`。
+  String? tagSearchName(int id) {
+    for (final t in tags) {
+      if (t.id == id) {
+        final name = t.searchName;
+        if (name.isNotEmpty) return name;
+      }
+    }
+    return null;
+  }
+
   /// 启动时校验本地 token 是否仍然有效。
   ///
   /// 网络异常时不清除 token（避免离线打开 App 就被登出）。

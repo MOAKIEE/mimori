@@ -134,6 +134,7 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
       body: _feed == null
           ? _Suggestions(
+              api: widget.api,
               onSelect: (k) {
                 _controller.text = k;
                 _search(k);
@@ -182,9 +183,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
 /// 无关键词时展示的搜索历史与热门标签。
 class _Suggestions extends StatelessWidget {
-  const _Suggestions({required this.onSelect});
+  const _Suggestions({required this.onSelect, this.api});
 
   final void Function(String keyword) onSelect;
+  final ApiClient? api;
 
   AppLang _langOf(BuildContext context) {
     switch (Localizations.localeOf(context).languageCode) {
@@ -249,7 +251,7 @@ class _Suggestions extends StatelessWidget {
                   label: Text('# ${tag.label(lang)}'),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => TagBrowseScreen(initialTag: tag),
+                      builder: (_) => TagBrowseScreen(initialTag: tag, api: api),
                     ),
                   ),
                   visualDensity: VisualDensity.compact,

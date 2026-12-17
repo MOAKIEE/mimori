@@ -39,6 +39,9 @@ class WorkQuery {
     this.tags = const [],
     this.circles = const [],
     this.vas = const [],
+    this.tagNames = const {},
+    this.circleNames = const {},
+    this.vaNames = const {},
     this.rate,
     this.duration,
     this.subtitle,
@@ -52,7 +55,7 @@ class WorkQuery {
   final int page;
   final int pageSize;
 
-  /// 标签 id 列表，接口以逗号分隔传递。
+  /// 标签 id 列表。
   final List<int> tags;
 
   /// 社团 id 列表。
@@ -60,6 +63,11 @@ class WorkQuery {
 
   /// 声优 id 列表。
   final List<String> vas;
+
+  /// 可选的名称映射，供组合搜索拼接 `$tag:` / `$circle:` / `$va:` 词元。
+  final Map<int, String> tagNames;
+  final Map<int, String> circleNames;
+  final Map<String, String> vaNames;
 
   /// 最低评分（0~5）。
   final double? rate;
@@ -73,7 +81,7 @@ class WorkQuery {
   /// 包含翻译版本。
   final bool? includeTranslationWorks;
 
-  /// true = 只看 18 禁；false = 只看全年龄；null = 全部。
+  /// true = 只看 18 禁；false = 不看 18 禁；null = 全部。
   final bool? nsfw;
 
   WorkQuery copyWith({
@@ -86,6 +94,9 @@ class WorkQuery {
     List<int>? tags,
     List<int>? circles,
     List<String>? vas,
+    Map<int, String>? tagNames,
+    Map<int, String>? circleNames,
+    Map<String, String>? vaNames,
     double? rate,
     bool clearRate = false,
     int? duration,
@@ -104,6 +115,9 @@ class WorkQuery {
       tags: tags ?? this.tags,
       circles: circles ?? this.circles,
       vas: vas ?? this.vas,
+      tagNames: tagNames ?? this.tagNames,
+      circleNames: circleNames ?? this.circleNames,
+      vaNames: vaNames ?? this.vaNames,
       rate: clearRate ? null : (rate ?? this.rate),
       duration: clearDuration ? null : (duration ?? this.duration),
       subtitle: subtitle ?? this.subtitle,
@@ -113,13 +127,21 @@ class WorkQuery {
     );
   }
 
-  Map<String, dynamic> toQueryParameters() {
+  /// 仅包含服务端各列表/搜索接口通用的分页、排序与字幕查询参数。
+  Map<String, dynamic> toBaseQueryParameters() {
     final q = <String, dynamic>{
       'page': page,
       'pageSize': pageSize,
       'order': order.value,
       'sort': sort.value,
     };
+    if (subtitle == true) q['subtitle'] = 1;
+    if (includeTranslationWorks == true) q['includeTranslationWorks'] = 1;
+    return q;
+  }
+
+  Map<String, dynamic> toQueryParameters() {
+    final q = toBaseQueryParameters();
     void put(String key, Object? value) {
       if (value == null) return;
       if (value is String && value.trim().isEmpty) return;
@@ -133,8 +155,6 @@ class WorkQuery {
     put('vas', vas);
     put('rate', rate);
     put('duration', duration);
-    if (subtitle == true) put('subtitle', 1);
-    if (includeTranslationWorks == true) put('includeTranslationWorks', 1);
     if (nsfw != null) put('nsfw', nsfw! ? 'true' : 'false');
     return q;
   }

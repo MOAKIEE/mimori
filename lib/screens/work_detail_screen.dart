@@ -1066,6 +1066,10 @@ class _WorkDetailScreenState extends State<WorkDetailScreen> {
                 icon: Icons.groups_2_outlined,
                 query: WorkQuery(
                   circles: [_work.circleId],
+                  circleNames: {
+                    if (_work.circleName.isNotEmpty)
+                      _work.circleId: _work.circleName,
+                  },
                   order: WorkOrder.dlCount,
                   nsfw: settings.showNsfw ? null : false,
                 ),

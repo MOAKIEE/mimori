@@ -115,6 +115,13 @@ class Tag {
     return name;
   }
 
+  /// 供 `/api/search/` `$tag:...$` 语法使用的名称，优先采用原始 `name`。
+  String get searchName {
+    final trimmed = name.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    return label(AppLang.zh).trim();
+  }
+
   factory Tag.fromJson(Map<String, dynamic> json) {
     final rawI18n = asMap(json['i18n']);
     final i18n = <String, Map<String, dynamic>>{};

@@ -124,9 +124,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 child: ActiveFilterBar(
                   query: q,
                   tagLabels: labels,
-                  onRemoveTag: (id) => _controller.update(
-                    q.copyWith(tags: [...q.tags]..remove(id)),
-                  ),
+                  onRemoveTag: (id) {
+                    final remaining = [...q.tags]..remove(id);
+                    _controller.update(
+                      q.copyWith(
+                        tags: remaining,
+                        tagNames: _tagNamesFor(auth, remaining, q.tagNames),
+                      ),
+                    );
+                  },
                   onClear: () => _controller.clearFilters(),
                   onClearNsfw: settings.showNsfw
                       ? () => _controller.update(q.copyWith(clearNsfw: true))
@@ -166,10 +172,28 @@ class _BrowseScreenState extends State<BrowseScreen> {
     );
   }
 
+  Map<int, String> _tagNamesFor(
+    AuthState auth,
+    Iterable<int> ids,
+    Map<int, String> existing,
+  ) {
+    final out = <int, String>{};
+    for (final id in ids) {
+      final name = auth.tagSearchName(id) ?? existing[id];
+      if (name != null && name.isNotEmpty) out[id] = name;
+    }
+    return out;
+  }
+
   Future<void> _openFilter() async {
     final result = await showWorkFilterSheet(context, query: _controller.query);
-    if (result == null) return;
-    await _controller.update(result);
+    if (result == null || !mounted) return;
+    final auth = context.read<AuthState>();
+    await _controller.update(
+      result.copyWith(
+        tagNames: _tagNamesFor(auth, result.tags, result.tagNames),
+      ),
+    );
   }
 }
 

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:mimori/core/api/api_client.dart';
+import 'package:mimori/core/models/common.dart';
+import 'package:mimori/core/models/work.dart';
 import 'package:mimori/core/storage/app_prefs.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,5 +227,128 @@ void main() {
             ),
       ),
     );
+  });
+
+  test('fetchWorks routes single tag, circle, and va queries to ID endpoints', () async {
+    final adapter = TestAdapter(
+      (_) => jsonResponse({'works': [], 'pagination': {'totalCount': 0}}),
+    );
+    final api = ApiClient(adapter: adapter);
+
+    await api.fetchWorks(const WorkQuery());
+    expect(adapter.requests.last.uri.path, '/api/works');
+
+    await api.fetchWorks(
+      const WorkQuery(tags: [500], order: WorkOrder.dlCount, subtitle: true),
+    );
+    expect(adapter.requests.last.uri.path, '/api/tags/500/works');
+    expect(adapter.requests.last.queryParameters['order'], 'dl_count');
+    expect(adapter.requests.last.queryParameters['subtitle'], 1);
+    expect(adapter.requests.last.queryParameters.containsKey('tags'), isFalse);
+
+    await api.fetchWorks(const WorkQuery(circles: [51931]));
+    expect(adapter.requests.last.uri.path, '/api/circles/51931/works');
+    expect(adapter.requests.last.queryParameters.containsKey('circle'), isFalse);
+
+    await api.fetchWorks(const WorkQuery(vas: ['va-uuid-1']));
+    expect(adapter.requests.last.uri.path, '/api/vas/va-uuid-1/works');
+    expect(adapter.requests.last.queryParameters.containsKey('vas'), isFalse);
+  });
+
+  test('fetchWorks encodes multi-tag and combined filters with search tokens', () async {
+    final adapter = TestAdapter(
+      (_) => jsonResponse({'works': [], 'pagination': {'totalCount': 0}}),
+    );
+    final api = ApiClient(adapter: adapter);
+
+    await api.fetchWorks(const WorkQuery(tags: [496, 500]));
+    final multiPath = adapter.requests.last.uri.path;
+    expect(multiPath.startsWith('/api/search/'), isTrue);
+    // Slash inside tag name must stay percent-encoded in a single path segment.
+    expect(multiPath.substring('/api/search/'.length).contains('/'), isFalse);
+    expect(
+      Uri.decodeComponent(multiPath.substring('/api/search/'.length)),
+      r'$tag:双声道立体声/人头麦$ $tag:舔耳$',
+    );
+
+    await api.fetchWorks(
+      const WorkQuery(
+        tags: [500],
+        rate: 4.5,
+        duration: 1800,
+        nsfw: true,
+        subtitle: true,
+      ),
+    );
+    expect(
+      Uri.decodeComponent(
+        adapter.requests.last.uri.path.substring('/api/search/'.length),
+      ),
+      r'$tag:舔耳$ $rate:4.5$ $duration:1800$ $age:adult$',
+    );
+    expect(adapter.requests.last.queryParameters['subtitle'], 1);
+    expect(adapter.requests.last.queryParameters.containsKey('tags'), isFalse);
+    expect(adapter.requests.last.queryParameters.containsKey('rate'), isFalse);
+    expect(
+      adapter.requests.last.queryParameters.containsKey('duration'),
+      isFalse,
+    );
+    expect(adapter.requests.last.queryParameters.containsKey('nsfw'), isFalse);
+
+    await api.fetchWorks(
+      const WorkQuery(
+        circles: [51931],
+        circleNames: {51931: '青春×フェティシズム'},
+        tags: [73],
+        nsfw: false,
+      ),
+    );
+    expect(
+      Uri.decodeComponent(
+        adapter.requests.last.uri.path.substring('/api/search/'.length),
+      ),
+      r'$tag:动画$ $circle:青春×フェティシズム$ $-age:adult$',
+    );
+
+    api.registerTags(const [Tag(id: 99999, name: '服务端新标签')]);
+    await api.fetchWorks(const WorkQuery(tags: [99999], nsfw: false));
+    expect(
+      Uri.decodeComponent(
+        adapter.requests.last.uri.path.substring('/api/search/'.length),
+      ),
+      r'$tag:服务端新标签$ $-age:adult$',
+    );
+  });
+
+  test('search and randomWork apply tag and age filters via search syntax', () async {
+    final adapter = TestAdapter(
+      (_) => jsonResponse({
+        'works': [
+          {'id': 1, 'title': 'Sample'},
+        ],
+        'pagination': {'totalCount': 1},
+      }),
+    );
+    final api = ApiClient(adapter: adapter);
+
+    await api.search('雨', tags: const [500], rate: 4.0, nsfw: false);
+    expect(
+      Uri.decodeComponent(
+        adapter.requests.last.uri.path.substring('/api/search/'.length),
+      ),
+      r'雨 $tag:舔耳$ $rate:4$ $-age:adult$',
+    );
+    expect(adapter.requests.last.queryParameters.containsKey('tags'), isFalse);
+    expect(adapter.requests.last.queryParameters.containsKey('nsfw'), isFalse);
+
+    await api.randomWork(nsfw: false, seed: 7);
+    expect(
+      Uri.decodeComponent(
+        adapter.requests.last.uri.path.substring('/api/search/'.length),
+      ),
+      r'$-age:adult$',
+    );
+    expect(adapter.requests.last.queryParameters['order'], 'random');
+    expect(adapter.requests.last.queryParameters['page'], 7);
   });
 }

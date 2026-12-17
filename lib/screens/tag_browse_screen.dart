@@ -5,6 +5,7 @@ import '../state/library_state.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api/api_client.dart';
 import '../core/models/common.dart';
 import '../core/models/work.dart';
 import '../l10n/app_localizations.dart';
@@ -25,9 +26,11 @@ class TagBrowseScreen extends StatefulWidget {
     this.remoteId,
     this.name,
     this.query,
+    this.api,
   });
   final String? kind, remoteId, name;
   final WorkQuery? query;
+  final ApiClient? api;
 
   final Tag? initialTag;
 
@@ -45,14 +48,38 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialTag == null ? [] : [widget.initialTag!.id];
-    if (widget.query != null) _selected = widget.query!.tags;
+    if (widget.query != null) _selected = [...widget.query!.tags];
+    final initialTag = widget.initialTag;
+    final circleId = widget.kind == 'circle'
+        ? int.tryParse(widget.remoteId ?? '')
+        : null;
+    final vaId = widget.kind == 'va' ? widget.remoteId : null;
+    final displayName = widget.name?.trim();
     _controller = BrowseController(
+      api: widget.api,
       initial:
           widget.query ??
           WorkQuery(
             tags: _selected,
-            vas: [if (widget.kind == 'va') widget.remoteId!],
-            circles: [if (widget.kind == 'circle') int.parse(widget.remoteId!)],
+            vas: [if (vaId != null && vaId.isNotEmpty) vaId],
+            circles: [?circleId],
+            tagNames: {
+              if (initialTag != null && initialTag.searchName.isNotEmpty)
+                initialTag.id: initialTag.searchName,
+            },
+            circleNames: {
+              if (circleId != null &&
+                  displayName != null &&
+                  displayName.isNotEmpty)
+                circleId: displayName,
+            },
+            vaNames: {
+              if (vaId != null &&
+                  vaId.isNotEmpty &&
+                  displayName != null &&
+                  displayName.isNotEmpty)
+                vaId: displayName,
+            },
           ),
     );
   }
@@ -66,10 +93,25 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
     _controller.setShowNsfw(showNsfw).ignore();
   }
 
+  Map<int, String> _resolvedTagNames(Iterable<int> ids) {
+    final auth = context.read<AuthState>();
+    final out = <int, String>{..._controller.query.tagNames};
+    final initial = widget.initialTag;
+    if (initial != null && initial.searchName.isNotEmpty) {
+      out.putIfAbsent(initial.id, () => initial.searchName);
+    }
+    for (final id in ids) {
+      final name = auth.tagSearchName(id);
+      if (name != null && name.isNotEmpty) out[id] = name;
+    }
+    return out;
+  }
+
   void _reload(bool showNsfw) {
     _controller.update(
       _controller.query.copyWith(
         tags: _selected,
+        tagNames: _resolvedTagNames(_selected),
         nsfw: showNsfw ? null : false,
         clearNsfw: showNsfw,
       ),
@@ -101,7 +143,10 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
     final lang = _lang;
 
     // 顶部标签条：已选标签优先，其后是热门标签，按 id 去重保序。
-    final byId = {for (final t in auth.tags) t.id: t};
+    final byId = {
+      if (widget.initialTag != null) widget.initialTag!.id: widget.initialTag!,
+      for (final t in auth.tags) t.id: t,
+    };
     final ordered = <Tag>[
       for (final id in _selected)
         if (byId[id] != null) byId[id]!,
@@ -168,6 +213,17 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
                   'tags': _selected,
                   'vas': q.vas,
                   'circles': q.circles,
+                  'tagNames': {
+                    for (final i in _selected)
+                      if ((byId[i]?.searchName ?? q.tagNames[i]) case final n?
+                          when n.isNotEmpty)
+                        '$i': n,
+                  },
+                  'circleNames': {
+                    for (final entry in q.circleNames.entries)
+                      '${entry.key}': entry.value,
+                  },
+                  'vaNames': q.vaNames,
                 };
                 final items = await _filters(lib);
                 items.removeWhere(
@@ -231,59 +287,64 @@ class _TagBrowseScreenState extends State<TagBrowseScreen> {
           ),
           const Divider(height: 1),
           Expanded(
-            child: WorkFeedView(
-              feed: _controller.works,
-              columns: settings.gridColumns,
-              listMode: _listMode,
-              leadingSlivers: [
-                if (_selected.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: InkWell(
-                        onTap: _openPicker,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.manage_search_rounded,
-                                size: 18,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  l('tag.pickHint'),
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      ),
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) => WorkFeedView(
+                feed: _controller.works,
+                columns: settings.gridColumns,
+                listMode: _listMode,
+                leadingSlivers: [
+                  if (_selected.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: InkWell(
+                          onTap: _openPicker,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.manage_search_rounded,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
-                              ),
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l('tag.pickHint'),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -319,6 +380,17 @@ Future<List<Map>> _filters(LibraryState lib) async {
   return raw is Map && raw['items'] is List
       ? (raw['items'] as List).whereType<Map>().toList()
       : <Map>[];
+}
+
+Map<K, String> _parseNameMap<K>(Object? raw, K? Function(String) parseKey) {
+  if (raw is! Map) return const {};
+  final out = <K, String>{};
+  raw.forEach((k, v) {
+    final key = parseKey('$k'.trim());
+    final name = v?.toString().trim() ?? '';
+    if (key != null && name.isNotEmpty) out[key] = name;
+  });
+  return out;
 }
 
 class FollowingScreen extends StatefulWidget {
@@ -402,6 +474,18 @@ class _FollowingState extends State<FollowingScreen> {
                                           circles: (row['circles'] as List)
                                               .whereType<int>()
                                               .toList(),
+                                          tagNames: _parseNameMap(
+                                            row['tagNames'],
+                                            int.tryParse,
+                                          ),
+                                          circleNames: _parseNameMap(
+                                            row['circleNames'],
+                                            int.tryParse,
+                                          ),
+                                          vaNames: _parseNameMap(
+                                            row['vaNames'],
+                                            (k) => k.isEmpty ? null : k,
+                                          ),
                                         )
                                       : null;
                                   await Navigator.push(

@@ -30,11 +30,19 @@ void main() {
       expect(controller.query.tags, isEmpty);
       expect(controller.query.nsfw, isFalse);
       expect(
-        adapter.requests.every((r) => r.queryParameters['nsfw'] == 'false'),
+        adapter.requests.every(
+          (r) =>
+              r.uri.path.startsWith('/api/search/') &&
+              Uri.decodeComponent(
+                r.uri.path.substring('/api/search/'.length),
+              ).contains(r'$-age:adult$') &&
+              !r.queryParameters.containsKey('nsfw'),
+        ),
         isTrue,
       );
       await controller.setShowNsfw(true);
       expect(controller.query.nsfw, isNull);
+      expect(adapter.requests.last.uri.path, '/api/works');
       expect(
         adapter.requests.last.queryParameters.containsKey('nsfw'),
         isFalse,
@@ -71,7 +79,10 @@ void main() {
         tester.widget<ActiveFilterBar>(find.byType(ActiveFilterBar)).query.nsfw,
         isFalse,
       );
-      expect(adapter.requests.last.queryParameters['nsfw'], 'false');
+      expect(
+        Uri.decodeComponent(adapter.requests.last.uri.path),
+        r'/api/search/$-age:adult$',
+      );
       await tester.pumpWidget(const SizedBox());
       auth.dispose();
       settings.dispose();
@@ -103,7 +114,10 @@ void main() {
     await show(null);
     await show(false);
     expect(adapter.requests, hasLength(2));
-    expect(adapter.requests.last.queryParameters['nsfw'], 'false');
+    expect(
+      Uri.decodeComponent(adapter.requests.last.uri.path),
+      r'/api/search/$-age:adult$',
+    );
     await show(false);
     expect(adapter.requests, hasLength(2));
   });

@@ -8,6 +8,7 @@ import '../utils/subtitle_decoder.dart';
 
 import 'package:dio/dio.dart';
 
+import '../data/tag_catalog.dart';
 import '../models/common.dart';
 import '../models/playlist.dart';
 import '../models/review.dart';
@@ -93,6 +94,146 @@ class ApiClient {
 
   final health = RouteHealthTracker(baseUrls.length);
   int _lastSuccess = 0;
+  final Map<int, String> _tagNames = {};
+  final Map<int, String> _circleNames = {};
+  final Map<String, String> _vaNames = {};
+
+  /// 注册服务端或详情页提供的标签目录，供组合搜索解析 `$tag:...$` 名称。
+  void registerTags(Iterable<Tag> tags) {
+    for (final tag in tags) {
+      final name = tag.searchName;
+      if (tag.id > 0 && name.isNotEmpty) {
+        _tagNames[tag.id] = name;
+      }
+    }
+  }
+
+  void _recordWorkMetadata(Work work) {
+    if (work.tags.isNotEmpty) registerTags(work.tags);
+    final circleName = work.circleName.trim();
+    if (work.circleId > 0 && circleName.isNotEmpty) {
+      _circleNames[work.circleId] = circleName;
+    }
+    for (final va in work.vas) {
+      final name = va.name.trim();
+      if (va.id.isNotEmpty && name.isNotEmpty) {
+        _vaNames[va.id] = name;
+      }
+    }
+  }
+
+  String? _lookupName<K>(
+    K id,
+    Map<K, String> overrides,
+    Map<K, String> cache,
+  ) {
+    final override = overrides[id]?.trim();
+    if (override != null && override.isNotEmpty) return override;
+    final cached = cache[id]?.trim();
+    if (cached != null && cached.isNotEmpty) return cached;
+    return null;
+  }
+
+  String? _resolveTagName(int id, Map<int, String> overrides) {
+    final name = _lookupName(id, overrides, _tagNames);
+    if (name != null) return name;
+    final bundled = BundledTags.byId(id)?.searchName;
+    return (bundled != null && bundled.isNotEmpty) ? bundled : null;
+  }
+
+  static String? _entityPath(WorkQuery query, {required bool requireSingle}) {
+    final total =
+        query.tags.length + query.circles.length + query.vas.length;
+    if (requireSingle && total != 1) return null;
+    if (query.tags.isNotEmpty) return '/api/tags/${query.tags.first}/works';
+    if (query.circles.isNotEmpty) {
+      return '/api/circles/${query.circles.first}/works';
+    }
+    if (query.vas.isNotEmpty) {
+      return '/api/vas/${Uri.encodeComponent(query.vas.first)}/works';
+    }
+    return null;
+  }
+
+  static String _formatRate(double rate) {
+    final rounded = rate.roundToDouble();
+    if ((rate - rounded).abs() < 1e-6) return rounded.toInt().toString();
+    return rate.toString();
+  }
+
+  ({String path, Map<String, dynamic> query}) _buildWorksEndpoint(
+    WorkQuery query,
+  ) {
+    final base = query.toBaseQueryParameters();
+    final keyword = query.keyword?.trim() ?? '';
+    final hasRate = query.rate != null && query.rate! > 0;
+    final hasDuration = query.duration != null && query.duration! > 0;
+    final hasNsfw = query.nsfw != null;
+    final hasExtra = keyword.isNotEmpty || hasRate || hasDuration || hasNsfw;
+
+    if (!hasExtra) {
+      if (query.tags.isEmpty && query.circles.isEmpty && query.vas.isEmpty) {
+        return (path: '/api/works', query: base);
+      }
+      final singlePath = _entityPath(query, requireSingle: true);
+      if (singlePath != null) return (path: singlePath, query: base);
+    }
+
+    final tokens = <String>[];
+    if (keyword.isNotEmpty) tokens.add(keyword);
+
+    var unresolved = false;
+    for (final id in query.tags) {
+      final name = _resolveTagName(id, query.tagNames);
+      if (name != null) {
+        tokens.add('\$tag:$name\$');
+      } else {
+        unresolved = true;
+      }
+    }
+    for (final id in query.circles) {
+      final name = _lookupName(id, query.circleNames, _circleNames);
+      if (name != null) {
+        tokens.add('\$circle:$name\$');
+      } else {
+        unresolved = true;
+      }
+    }
+    for (final id in query.vas) {
+      final name = _lookupName(id, query.vaNames, _vaNames);
+      if (name != null) {
+        tokens.add('\$va:$name\$');
+      } else {
+        unresolved = true;
+      }
+    }
+
+    // 仅在无分级限制且单个实体缺少名称映射时退回 ID 端点，避免丢失主筛选或泄露 18 禁内容。
+    if (unresolved && !hasNsfw && keyword.isEmpty) {
+      final singlePath = _entityPath(query, requireSingle: true);
+      if (singlePath != null) return (path: singlePath, query: base);
+    }
+
+    if (hasRate) tokens.add('\$rate:${_formatRate(query.rate!)}\$');
+    if (hasDuration) tokens.add('\$duration:${query.duration}\$');
+    if (query.nsfw == true) {
+      tokens.add('\$age:adult\$');
+    } else if (query.nsfw == false) {
+      tokens.add('\$-age:adult\$');
+    }
+
+    if (tokens.isEmpty) {
+      return (
+        path: _entityPath(query, requireSingle: false) ?? '/api/works',
+        query: base,
+      );
+    }
+
+    return (
+      path: '/api/search/${Uri.encodeComponent(tokens.join(' '))}',
+      query: base,
+    );
+  }
   Future<void> probeRoutes() async {
     final probe = Dio(
       BaseOptions(
@@ -332,32 +473,40 @@ class ApiClient {
 
   /// 作品列表 / 条件筛选。
   Future<WorksPage> fetchWorks(WorkQuery query) async {
-    final data = await _get('/api/works', query: query.toQueryParameters());
-    return WorksPage.fromJson(asMap(data), requestedPageSize: query.pageSize);
+    final endpoint = _buildWorksEndpoint(query);
+    final data = await _get(endpoint.path, query: endpoint.query);
+    final page = WorksPage.fromJson(
+      asMap(data),
+      requestedPageSize: query.pageSize,
+    );
+    for (final work in page.works) {
+      _recordWorkMetadata(work);
+    }
+    return page;
   }
 
   /// 随机的「随便听听」，走 random 排序 + 首页偏移。
   Future<Work?> randomWork({bool? nsfw, int? seed}) async {
     final page = seed ?? DateTime.now().millisecondsSinceEpoch % 200 + 1;
-    final data = await _get(
-      '/api/works',
-      query: {
-        'page': page,
-        'pageSize': 1,
-        'order': 'random',
-        'sort': 'desc',
-        if (nsfw != null) 'nsfw': nsfw ? 'true' : 'false',
-      },
+    final res = await fetchWorks(
+      WorkQuery(
+        page: page,
+        pageSize: 1,
+        order: WorkOrder.random,
+        sort: SortDirection.desc,
+        nsfw: nsfw,
+      ),
     );
-    final list = asMapList(asMap(data)['works']);
-    return list.isEmpty ? null : Work.fromJson(list.first);
+    return res.works.isEmpty ? null : res.works.first;
   }
 
   Future<Work> fetchWork(int id) async {
     final data = await _get('/api/work/$id', auth: true);
     final map = asMap(data);
     if (map.isEmpty) throw ApiException('作品详情为空，可能已被删除。');
-    return Work.fromJson(map);
+    final work = Work.fromJson(map);
+    _recordWorkMetadata(work);
+    return work;
   }
 
   /// 同名详情接口的备用路径，部分线路只挂了其中一个。
@@ -365,7 +514,9 @@ class ApiClient {
     final data = await _get('/api/workInfo/$id', auth: true);
     final map = asMap(data);
     if (map.isEmpty) throw ApiException('作品详情为空，可能已被删除。');
-    return Work.fromJson(map);
+    final work = Work.fromJson(map);
+    _recordWorkMetadata(work);
+    return work;
   }
 
   Future<List<TrackNode>> fetchTracks(int workId) async {
@@ -411,22 +562,27 @@ class ApiClient {
     bool? subtitle,
     bool? nsfw,
   }) async {
-    if (keyword.trim().isEmpty) return WorksPage.empty;
-    final data = await _get(
-      '/api/search/${Uri.encodeComponent(keyword.trim())}',
-      query: {
-        'page': page,
-        'pageSize': pageSize,
-        'order': order.value,
-        'sort': sort.value,
-        if (tags.isNotEmpty) 'tags': tags.join(','),
-        'rate': ?rate,
-        'duration': ?duration,
-        if (subtitle == true) 'subtitle': 1,
-        if (nsfw != null) 'nsfw': nsfw ? 'true' : 'false',
-      },
+    final trimmed = keyword.trim();
+    if (trimmed.isEmpty &&
+        tags.isEmpty &&
+        (rate == null || rate <= 0) &&
+        (duration == null || duration <= 0)) {
+      return WorksPage.empty;
+    }
+    return fetchWorks(
+      WorkQuery(
+        keyword: trimmed.isEmpty ? null : trimmed,
+        page: page,
+        pageSize: pageSize,
+        order: order,
+        sort: sort,
+        tags: tags,
+        rate: rate,
+        duration: duration,
+        subtitle: subtitle,
+        nsfw: nsfw,
+      ),
     );
-    return WorksPage.fromJson(asMap(data), requestedPageSize: pageSize);
   }
 
   // ---------------------------------------------------------------------------
@@ -485,10 +641,16 @@ class ApiClient {
       query: {'page': page, 'pageSize': pageSize},
       auth: true,
     );
-    if (data is List) return asMapList(data).map(Tag.fromJson).toList();
-    final map = asMap(data);
-    final raw = map['tags'] ?? map['data'] ?? const [];
-    return asMapList(raw).map(Tag.fromJson).toList();
+    final List<Tag> tags;
+    if (data is List) {
+      tags = asMapList(data).map(Tag.fromJson).toList();
+    } else {
+      final map = asMap(data);
+      final raw = map['tags'] ?? map['data'] ?? const [];
+      tags = asMapList(raw).map(Tag.fromJson).toList();
+    }
+    registerTags(tags);
+    return tags;
   }
 
   Future<ReviewPage> fetchReviews(
